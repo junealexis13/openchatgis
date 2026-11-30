@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      GEE_OAUTH_CLIENT_ID: ${GEE_OAUTH_CLIENT_ID:-}
+      GEE_OAUTH_CLIENT_SECRET: ${GEE_OAUTH_CLIENT_SECRET:-}
+      GEE_OAUTH_REDIRECT_URI: ${GEE_OAUTH_REDIRECT_URI:-http://localhost:8000/auth/gee/callback}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+      BEHIND_PROXY: ${BEHIND_PROXY:-0}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}
+      BOUNDARY_DIR: ${BOUNDARY_DIR:-}
+    volumes:
+      - ./data:/app/data
+      - ./resources:/app/resources

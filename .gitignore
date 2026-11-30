@@ -1,0 +1,9 @@
+.venv/
+.venv313/
+.env
+__pycache__/
+*.pyc
+backend/.staticfiles/
+resources/ph_bounds/
+data/boundaries/*
+!data/boundaries/README.md

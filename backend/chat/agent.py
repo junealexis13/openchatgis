@@ -1,0 +1,181 @@
+"""Short tool-calling loop. LangChain supplies the model and message types.
+
+Map layers are emitted as events and are not fed back to the model, so a
+boundary polygon never lands in the prompt.
+"""
+
+import json
+import uuid
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import StructuredTool
+
+from gee.credentials import connection_note
+from gis_tools.base import ToolContext
+from gis_tools.boundaries import catalog
+from gis_tools.registry import all_tools, call
+from llm.providers import build_model
+
+_MAX_ROUNDS = 8
+
+_SYSTEM = """You are openchatgis, a GIS assistant. The user is looking at a map canvas, with the chat below it.
+
+Rules:
+- Use resolve_boundary for any place. Never invent coordinates, names, or codes.
+- Pass level when the user states one (barangay, municipality, city, province, region). City means municipality.
+- Pass parent when the user names the city, municipality, or province a place sits in.
+- If resolve_boundary returns more than one match, the chat shows a button for each place. Stop. Do not pick one. Do not call ask_user for that choice. Do not call compute_index or compute_composite yet.
+- Indices are ndvi, evi, savi, and ndmi. Call compute_index. Composites are rgb, false_color, agriculture, and geology. Call compute_composite. rgb is true color. false_color is near-infrared, red, and green.
+- If the user wants an index or a composite and did not give a date, call ask_user with kind date. Do not guess a date. Do not ask for it in prose.
+- Use ask_user for any other question that needs a choice, a yes or no, or a single number. The chat draws the control. After ask_user, stop and wait.
+- Call compute_index or compute_composite only with a code resolve_boundary returned in this turn and a date the user supplied.
+- Do not ask the user to pick Sentinel-2, Landsat, or MODIS. The tool chooses the sensor from the boundary level.
+- The map updates from the tools. Do not paste tile URLs or codes.
+- Write plain sentences. No markdown, no bullet lists, no tables.
+- If a tool returns an error, say what went wrong and what the user can do next.
+"""
+
+
+def run_agent(*, messages, provider, model, api_key, base_url, gee_refresh_token, gee_project):
+    llm = build_model(provider, model, api_key, base_url)
+    specs = all_tools()
+    bound = llm.bind_tools(_langchain_tools(specs))
+    ctx = ToolContext(
+        gee_refresh_token=gee_refresh_token or "",
+        gee_project=gee_project or "",
+    )
+    system = (
+        _SYSTEM
+        + "\nBoundary files: "
+        + catalog.summary()
+        + "\n"
+        + connection_note(ctx.gee_refresh_token, ctx.gee_project)
+    )
+    lc_messages = [SystemMessage(content=system)]
+    for message in messages:
+        if message["role"] == "user":
+            lc_messages.append(HumanMessage(content=message["content"]))
+        elif message["role"] == "assistant":
+            lc_messages.append(AIMessage(content=message["content"]))
+
+    answered = False
+    for _round in range(_MAX_ROUNDS):
+        gathered = None
+        try:
+            for chunk in bound.stream(lc_messages):
+                piece = message_text(chunk)
+                if piece:
+                    yield ("token", {"text": piece})
+                gathered = chunk if gathered is None else gathered + chunk
+        except Exception:
+            if gathered is not None:
+                raise
+            gathered = bound.invoke(lc_messages)
+            piece = message_text(gathered)
+            if piece:
+                yield ("token", {"text": piece})
+
+        calls = tool_calls_of(gathered)
+        if not calls:
+            answered = True
+            break
+
+        lc_messages.append(AIMessage(content=message_text(gathered), tool_calls=calls))
+        waiting = False
+        for spec_call in calls:
+            yield ("tool", {"name": spec_call["name"], "state": "start"})
+            result = call(spec_call["name"], spec_call["args"], ctx)
+            if result.prompt:
+                waiting = True
+                state = "wait"
+            elif result.ok:
+                state = "done"
+            else:
+                state = "error"
+            yield (
+                "tool",
+                {
+                    "name": spec_call["name"],
+                    "state": state,
+                    "detail": result.text[:400],
+                },
+            )
+            if result.map_layers:
+                yield ("map", {"layers": result.map_layers})
+            if result.prompt:
+                yield ("prompt", result.prompt)
+            lc_messages.append(
+                ToolMessage(content=result.text, tool_call_id=spec_call["id"])
+            )
+        if waiting:
+            answered = True
+            break
+
+    if not answered:
+        yield ("token", {"text": "Stopped after 8 tool rounds."})
+    yield ("done", {})
+
+
+def _langchain_tools(specs):
+    tools = []
+    for spec in specs:
+        def _unused(**_kwargs):
+            return ""
+
+        _unused.__name__ = spec.name
+        tools.append(
+            StructuredTool.from_function(
+                func=_unused,
+                name=spec.name,
+                description=spec.description,
+                args_schema=spec.args_model,
+            )
+        )
+    return tools
+
+
+def message_text(message):
+    if message is None:
+        return ""
+    content = getattr(message, "content", "")
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    parts = []
+    for block in content:
+        if isinstance(block, str):
+            parts.append(block)
+        elif isinstance(block, dict):
+            if block.get("type") in (None, "text"):
+                parts.append(block.get("text") or "")
+        else:
+            text = getattr(block, "text", None)
+            if text:
+                parts.append(str(text))
+    return "".join(parts)
+
+
+def tool_calls_of(message):
+    raw = getattr(message, "tool_calls", None) or []
+    calls = []
+    for call in raw:
+        if isinstance(call, dict):
+            name = call.get("name")
+            args = call.get("args")
+            call_id = call.get("id")
+        else:
+            name = getattr(call, "name", None)
+            args = getattr(call, "args", None)
+            call_id = getattr(call, "id", None)
+        if isinstance(args, str):
+            try:
+                args = json.loads(args or "{}")
+            except json.JSONDecodeError:
+                args = {}
+        if not isinstance(args, dict):
+            args = {}
+        if not name:
+            continue
+        calls.append({"name": name, "args": args, "id": call_id or str(uuid.uuid4())})
+    return calls

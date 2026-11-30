@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>openchatgis</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css?v=2">
+</head>
+<body>
+  <div class="h-screen flex flex-col">
+    <header class="relative h-11 shrink-0 flex items-center gap-2 px-2 bg-white border-b border-[#c8c8c8]">
+      <button type="button" id="menu-btn" aria-label="Settings" aria-expanded="false" aria-controls="settings-drawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="font-bold">openchatgis</span>
+      <span id="setup-status">No key · EE off</span>
+    </header>
+    <div id="settings-backdrop" class="hidden"></div>
+    <aside id="settings-drawer" aria-hidden="true" aria-label="Settings">
+      <div class="drawer-bar">
+        <strong>Settings</strong>
+        <button type="button" id="settings-close">Close</button>
+      </div>
+      <div class="drawer-body">
+        <section>
+          <h2>Model</h2>
+          <label>Provider
+            <select id="provider"></select>
+          </label>
+          <label>Model
+            <input id="model" placeholder="model">
+          </label>
+          <label id="base-url-field" class="hidden">Base URL
+            <input id="base-url" placeholder="https://api.example/v1">
+          </label>
+        </section>
+        <section>
+          <h2>API key</h2>
+          <label>Key
+            <input id="api-key" type="password" autocomplete="off">
+          </label>
+          <p>Saved in this browser only. It is sent with the chat request and not stored on the server.</p>
+          <div class="row">
+            <button type="button" id="key-save" class="primary">Save</button>
+            <button type="button" id="key-clear">Clear</button>
+          </div>
+        </section>
+        <section>
+          <h2>Earth Engine</h2>
+          <p id="gee-status">Not connected</p>
+          <label>Cloud project id
+            <input id="gee-project" autocomplete="off" placeholder="my-ee-project">
+          </label>
+          <p>Sign in with the Google account that has Earth Engine access. The refresh token stays in this browser.</p>
+          <p id="gee-message" class="hidden"></p>
+          <div class="row">
+            <button type="button" id="gee-connect" class="primary">Connect</button>
+            <button type="button" id="gee-disconnect">Disconnect</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+    <section id="canvas-pane" class="relative flex flex-col min-h-0 bg-white border-b border-[#c8c8c8]">
+      <div class="px-2 py-1 border-b border-[#c8c8c8] shrink-0">Canvas</div>
+      <div id="map" class="flex-1 min-h-0"></div>
+      <div id="legend" class="hidden"></div>
+    </section>
+    <div id="chat-pane" class="flex min-h-0 bg-white">
+      <aside class="w-48 shrink-0 flex flex-col border-r border-[#c8c8c8]">
+        <div class="p-2 border-b border-[#c8c8c8]">
+          <button type="button" id="new-chat" class="w-full">New chat</button>
+        </div>
+        <div id="chat-list" class="flex-1 overflow-auto"></div>
+      </aside>
+      <main class="flex-1 flex flex-col min-w-0 min-h-0">
+        <div id="transcript" class="flex-1 overflow-auto p-3 min-h-0"></div>
+        <form id="composer" class="flex gap-2 p-2 border-t border-[#c8c8c8] shrink-0">
+          <textarea id="input" rows="2" class="flex-1 p-2" placeholder="Ask for a boundary, an index, or a composite"></textarea>
+          <button type="submit" id="send" class="primary">Send</button>
+        </form>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
