@@ -1,6 +1,6 @@
 """Chat page and the SSE endpoint.
 
-The API key and Earth Engine refresh token are read from the JSON body and
+The API key and Earth Engine credential are read from the JSON body and
 are not written to disk or to the log.
 """
 
@@ -14,9 +14,9 @@ from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 
 from chat.agent import run_agent
+from gee.credentials import secret_values, service_account_text
 from gis_tools.base import scrub
 from llm.providers import build_model, public_providers
-from runtime_config import gee_client_secret
 
 log = logging.getLogger("chat")
 
@@ -51,6 +51,7 @@ async def chat_view(request):
     model = str(payload.get("model") or "")
     base_url = str(payload.get("base_url") or "")
     gee_token = str(payload.get("gee_refresh_token") or "")
+    gee_sa = service_account_text(payload.get("gee_service_account"))
     gee_project = str(payload.get("gee_project") or "")
     messages = _clean_messages(payload.get("messages"))
     if not messages or messages[-1]["role"] != "user":
@@ -74,10 +75,11 @@ async def chat_view(request):
                     base_url=base_url,
                     gee_refresh_token=gee_token,
                     gee_project=gee_project,
+                    gee_service_account=gee_sa,
                 ):
                     asyncio.run_coroutine_threadsafe(queue.put((event, data)), loop).result()
             except Exception as exc:
-                message = _error_text(exc, api_key, gee_token, gee_client_secret())
+                message = _error_text(exc, api_key, *secret_values(gee_token, gee_sa))
                 log.error("chat failed: %s", message)
                 asyncio.run_coroutine_threadsafe(
                     queue.put(("error", {"message": message})),

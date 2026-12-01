@@ -6,11 +6,12 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from gee.credentials import service_account_text
 from gis_tools.base import ToolContext
 from gis_tools.registry import all_tools, call, get
 
 _MAX_BODY = 2_000_000
-_CONTEXT_KEYS = {"gee_refresh_token", "gee_project", "arguments"}
+_CONTEXT_KEYS = {"gee_refresh_token", "gee_project", "gee_service_account", "arguments"}
 
 
 @csrf_exempt
@@ -50,6 +51,7 @@ def tool_call_view(request, name):
     ctx = ToolContext(
         gee_refresh_token=str(body.get("gee_refresh_token") or ""),
         gee_project=str(body.get("gee_project") or ""),
+        gee_service_account=service_account_text(body.get("gee_service_account")),
     )
     result = call(name, args, ctx)
     body = {"ok": result.ok, "text": result.text, "map_layers": result.map_layers}

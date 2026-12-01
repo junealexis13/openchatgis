@@ -1,7 +1,10 @@
-import { getProviders } from "./api.js";
-import { initChat } from "./chat.js";
-import { initMap } from "./map.js";
-import { initSettings } from "./settings.js";
+import { getProviders } from "./api.js?v=6";
+import { initChat } from "./chat.js?v=6";
+import { initMap } from "./map.js?v=10";
+import { initSettings } from "./settings.js?v=8";
+
+initWelcome();
+initAbout();
 
 try {
   const providers = await getProviders();
@@ -11,4 +14,44 @@ try {
 } catch (err) {
   const transcript = document.getElementById("transcript");
   if (transcript) transcript.textContent = err.message || "Could not start.";
+}
+
+function initWelcome() {
+  const welcome = document.getElementById("welcome");
+  const close = document.getElementById("welcome-close");
+  if (!welcome || !close) return;
+  const dismiss = () => welcome.classList.add("hidden");
+  close.addEventListener("click", dismiss);
+  welcome.addEventListener("click", (event) => {
+    if (event.target === welcome) dismiss();
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !welcome.classList.contains("hidden")) dismiss();
+  });
+  close.focus();
+}
+
+function initAbout() {
+  const about = document.getElementById("about");
+  const open = document.getElementById("about-btn");
+  const close = document.getElementById("about-close");
+  if (!about || !open || !close) return;
+  const show = () => {
+    about.classList.remove("hidden");
+    about.setAttribute("aria-hidden", "false");
+    close.focus();
+  };
+  const hide = () => {
+    about.classList.add("hidden");
+    about.setAttribute("aria-hidden", "true");
+    open.focus();
+  };
+  open.addEventListener("click", show);
+  close.addEventListener("click", hide);
+  about.addEventListener("click", (event) => {
+    if (event.target === about) hide();
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !about.classList.contains("hidden")) hide();
+  });
 }

@@ -1,15 +1,25 @@
 const SETTINGS_KEY = "openchatgis.settings";
 const GEE_TOKEN_KEY = "openchatgis.geeRefreshToken";
+const GEE_SA_KEY = "openchatgis.geeServiceAccount";
 
 export function initSettings(providers) {
   const providerEl = document.getElementById("provider");
   const modelEl = document.getElementById("model");
+  const modelSelect = document.getElementById("model-select");
+  const sessionModel = document.getElementById("session-model");
+  const sessionModelField = document.getElementById("session-model-field");
   const baseUrlEl = document.getElementById("base-url");
   const baseUrlField = document.getElementById("base-url-field");
   const keyInput = document.getElementById("api-key");
   const geeProject = document.getElementById("gee-project");
   const geeStatus = document.getElementById("gee-status");
   const geeMessage = document.getElementById("gee-message");
+  const geeSaStatus = document.getElementById("gee-sa-status");
+  const geeSaMessage = document.getElementById("gee-sa-message");
+  const geeSaJson = document.getElementById("gee-sa-json");
+  const geeSaFile = document.getElementById("gee-sa-file");
+  const googlePanel = document.getElementById("gee-google-panel");
+  const servicePanel = document.getElementById("gee-service-panel");
   const setupStatus = document.getElementById("setup-status");
   const menuBtn = document.getElementById("menu-btn");
   const drawer = document.getElementById("settings-drawer");
@@ -23,33 +33,69 @@ export function initSettings(providers) {
     providerEl.appendChild(option);
   }
   providerEl.value = providers.some((item) => item.id === saved.provider) ? saved.provider : (providers[0]?.id || "");
-  modelEl.value = saved.model || defaultModel(providers, providerEl.value);
   baseUrlEl.value = saved.baseUrl || "";
   keyInput.value = cleanKey(saved.apiKey || "");
   geeProject.value = saved.geeProject || "";
+  const authInputs = document.querySelectorAll('input[name="gee-auth"]');
+  for (const input of authInputs) {
+    input.checked = input.value === (saved.geeAuth === "service_account" ? "service_account" : "google");
+  }
   let shownProvider = providerEl.value;
+  const listeners = [];
   syncProvider(providers);
+  syncModelControl(saved.model || defaultModel(providers, providerEl.value));
+  syncAuthPanels();
   paintStatus();
+  if (takeJustSaved()) showSavedToast("Earth Engine login saved in this browser.");
 
   providerEl.addEventListener("change", () => {
-    const current = modelEl.value.trim();
+    const current = modelValue();
     const previousDefault = defaultModel(providers, shownProvider);
-    if (!current || current === previousDefault) {
-      modelEl.value = defaultModel(providers, providerEl.value);
+    const previousModels = modelsFor(shownProvider);
+    const nextModels = modelsFor(providerEl.value);
+    let next = current;
+    if (nextModels.length) {
+      next = nextModels.includes(current) ? current : defaultModel(providers, providerEl.value);
+    } else if (!current || current === previousDefault || previousModels.includes(current)) {
+      next = defaultModel(providers, providerEl.value);
     }
     shownProvider = providerEl.value;
     syncProvider(providers);
+    syncModelControl(next);
     persist();
+    emit();
   });
-  modelEl.addEventListener("change", persist);
+  modelEl.addEventListener("change", () => {
+    persist();
+    emit();
+  });
+  modelSelect.addEventListener("change", () => {
+    if (sessionModel) sessionModel.value = modelSelect.value;
+    persist();
+    emit();
+  });
+  if (sessionModel) {
+    sessionModel.addEventListener("change", () => {
+      modelSelect.value = sessionModel.value;
+      persist();
+      emit();
+    });
+  }
   baseUrlEl.addEventListener("change", persist);
   geeProject.addEventListener("change", () => {
     persist();
     paintStatus();
   });
+  for (const input of authInputs) {
+    input.addEventListener("change", () => {
+      syncAuthPanels();
+      persist();
+      paintStatus();
+    });
+  }
 
   menuBtn.addEventListener("click", () => {
-    if (drawer.classList.contains("open")) closeDrawer();
+    if (drawer.classList.contains("translate-x-0")) closeDrawer();
     else openDrawer();
   });
   document.getElementById("settings-close").addEventListener("click", closeDrawer);
@@ -61,6 +107,7 @@ export function initSettings(providers) {
   document.getElementById("key-save").addEventListener("click", () => {
     persist();
     paintStatus();
+    if (keyInput.value) showSavedToast("API key saved in this browser.");
   });
   document.getElementById("key-clear").addEventListener("click", () => {
     keyInput.value = "";
@@ -71,19 +118,41 @@ export function initSettings(providers) {
   document.getElementById("gee-connect").addEventListener("click", () => {
     persist();
     showGeeMessage("");
-    const popup = window.open(
-      "/auth/gee/start?popup=1",
-      "openchatgis-gee",
-      "popup,width=520,height=720",
-    );
+    const nonce = newNonce();
+    try {
+      sessionStorage.setItem("openchatgis.geeNonce", nonce);
+    } catch (_err) {
+      /* sessionStorage can be blocked; the callback then cannot confirm this tab */
+    }
+    const popupUrl = `/auth/gee/start?popup=1&nonce=${encodeURIComponent(nonce)}`;
+    const popup = window.open(popupUrl, "openchatgis-gee", "popup,width=520,height=720");
     if (!popup) {
-      window.location.href = "/auth/gee/start";
+      window.location.href = `/auth/gee/start?nonce=${encodeURIComponent(nonce)}`;
       return;
     }
     popup.focus();
   });
   document.getElementById("gee-disconnect").addEventListener("click", () => {
     localStorage.removeItem(GEE_TOKEN_KEY);
+    paintStatus();
+  });
+
+  document.getElementById("gee-sa-save").addEventListener("click", () => {
+    saveServiceAccount(geeSaJson.value);
+  });
+  geeSaFile.addEventListener("change", () => {
+    const file = geeSaFile.files && geeSaFile.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => saveServiceAccount(String(reader.result || ""));
+    reader.onerror = () => showSaMessage("Could not read that file.");
+    reader.readAsText(file);
+  });
+  document.getElementById("gee-sa-clear").addEventListener("click", () => {
+    localStorage.removeItem(GEE_SA_KEY);
+    geeSaJson.value = "";
+    geeSaFile.value = "";
+    showSaMessage("");
     paintStatus();
   });
 
@@ -98,15 +167,22 @@ export function initSettings(providers) {
     /* this browser has no BroadcastChannel */
   }
   window.addEventListener("storage", (event) => {
-    if (event.key === GEE_TOKEN_KEY) paintStatus();
+    if (event.key === GEE_TOKEN_KEY || event.key === GEE_SA_KEY) paintStatus();
   });
   window.addEventListener("focus", paintStatus);
 
   function applyGeeResult(data) {
     if (data.type !== "openchatgis-gee") return;
+    if (!geeNonceMatches(data.nonce)) return;
+    try {
+      sessionStorage.removeItem("openchatgis.geeNonce");
+    } catch (_err) {
+      /* ignore */
+    }
     if (data.refreshToken) {
       localStorage.setItem(GEE_TOKEN_KEY, data.refreshToken);
       showGeeMessage("");
+      showSavedToast("Earth Engine login saved in this browser.");
     } else if (data.error) {
       showGeeMessage(data.error);
       openDrawer();
@@ -114,17 +190,82 @@ export function initSettings(providers) {
     paintStatus();
   }
 
+  function saveServiceAccount(text) {
+    const raw = String(text || "").trim();
+    if (!raw) {
+      showSaMessage(localStorage.getItem(GEE_SA_KEY) ? "" : "Paste a service account JSON key.");
+      return;
+    }
+    if (raw.length > 20000) {
+      showSaMessage("That key file is too large.");
+      return;
+    }
+    let info;
+    try {
+      info = parseServiceAccount(raw);
+    } catch (err) {
+      showSaMessage(err.message || "Use a Google service account JSON key.");
+      return;
+    }
+    localStorage.setItem(GEE_SA_KEY, JSON.stringify(info));
+    if (!geeProject.value.trim() && info.project_id) geeProject.value = String(info.project_id);
+    geeSaJson.value = "";
+    geeSaFile.value = "";
+    showSaMessage("");
+    persist();
+    paintStatus();
+    showSavedToast("Service account key saved in this browser.");
+  }
+
   function persist() {
     const next = {
       provider: providerEl.value,
-      model: modelEl.value.trim(),
+      model: modelValue(),
       baseUrl: baseUrlEl.value.trim(),
       apiKey: cleanKey(keyInput.value),
       geeProject: geeProject.value.trim(),
+      geeAuth: authMode(),
     };
     keyInput.value = next.apiKey;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
     saved.provider = next.provider;
+    saved.model = next.model;
+    saved.geeAuth = next.geeAuth;
+  }
+
+  function emit() {
+    for (const listener of listeners) listener();
+  }
+
+  function modelsFor(id) {
+    const found = providers.find((item) => item.id === id);
+    return Array.isArray(found?.models) ? found.models : [];
+  }
+
+  function modelValue() {
+    if (modelsFor(providerEl.value).length) return modelSelect.value;
+    return modelEl.value.trim();
+  }
+
+  function syncModelControl(preferred) {
+    const models = modelsFor(providerEl.value);
+    const fallback = defaultModel(providers, providerEl.value);
+    if (models.length) {
+      fillSelect(modelSelect, models);
+      if (sessionModel) fillSelect(sessionModel, models);
+      const want = String(preferred ?? "").trim();
+      const chosen = models.includes(want) ? want : fallback;
+      modelSelect.value = chosen;
+      if (sessionModel) sessionModel.value = chosen;
+      modelSelect.classList.remove("hidden");
+      modelEl.classList.add("hidden");
+      if (sessionModelField) sessionModelField.classList.remove("hidden");
+      return;
+    }
+    modelSelect.classList.add("hidden");
+    modelEl.classList.remove("hidden");
+    if (sessionModelField) sessionModelField.classList.add("hidden");
+    if (preferred != null) modelEl.value = preferred;
   }
 
   function syncProvider(list) {
@@ -132,15 +273,28 @@ export function initSettings(providers) {
     baseUrlField.classList.toggle("hidden", !selected?.needs_base_url);
   }
 
+  function syncAuthPanels() {
+    const service = authMode() === "service_account";
+    googlePanel.classList.toggle("hidden", service);
+    servicePanel.classList.toggle("hidden", !service);
+  }
+
+  function authMode() {
+    const picked = document.querySelector('input[name="gee-auth"]:checked');
+    return picked && picked.value === "service_account" ? "service_account" : "google";
+  }
+
   function openDrawer() {
-    drawer.classList.add("open");
+    drawer.classList.remove("-translate-x-full");
+    drawer.classList.add("translate-x-0");
     drawer.setAttribute("aria-hidden", "false");
     backdrop.classList.remove("hidden");
     menuBtn.setAttribute("aria-expanded", "true");
   }
 
   function closeDrawer() {
-    drawer.classList.remove("open");
+    drawer.classList.add("-translate-x-full");
+    drawer.classList.remove("translate-x-0");
     drawer.setAttribute("aria-hidden", "true");
     backdrop.classList.add("hidden");
     menuBtn.setAttribute("aria-expanded", "false");
@@ -151,26 +305,110 @@ export function initSettings(providers) {
     geeMessage.classList.toggle("hidden", !text);
   }
 
+  function showSaMessage(text) {
+    geeSaMessage.textContent = text || "";
+    geeSaMessage.classList.toggle("hidden", !text);
+  }
+
   function paintStatus() {
-    const on = Boolean(localStorage.getItem(GEE_TOKEN_KEY) && geeProject.value.trim());
-    geeStatus.textContent = on ? "Connected" : "Not connected";
+    const project = geeProject.value.trim();
+    const tokenOn = Boolean(localStorage.getItem(GEE_TOKEN_KEY) && project);
+    const account = readServiceAccount();
+    const serviceOn = Boolean(account.info && (project || account.info.project_id));
+    const mode = authMode();
+    const on = mode === "service_account" ? serviceOn : tokenOn;
+    if (mode === "service_account") {
+      geeStatus.textContent = serviceOn ? "Connected with service account" : "Not connected";
+      geeSaStatus.textContent = account.info
+        ? `Key saved for ${account.info.client_email}`
+        : (account.error || "No key saved");
+    } else {
+      geeStatus.textContent = tokenOn ? "Connected with Google" : "Not connected";
+      geeSaStatus.textContent = "";
+    }
     const keyLabel = keyInput.value ? "Key set" : "No key";
     setupStatus.textContent = `${keyLabel} · ${on ? "EE on" : "EE off"}`;
+  }
+
+  function readServiceAccount() {
+    const raw = localStorage.getItem(GEE_SA_KEY) || "";
+    if (!raw) return { raw: "", info: null, error: "" };
+    try {
+      return { raw, info: parseServiceAccount(raw), error: "" };
+    } catch (err) {
+      return { raw: "", info: null, error: err.message || "Saved key could not be read." };
+    }
   }
 
   return {
     read() {
       persist();
+      const mode = authMode();
+      const account = readServiceAccount();
       return {
         provider: providerEl.value,
-        model: modelEl.value.trim(),
+        model: modelValue(),
         baseUrl: baseUrlEl.value.trim(),
         apiKey: keyInput.value,
         geeProject: geeProject.value.trim(),
-        geeRefreshToken: localStorage.getItem(GEE_TOKEN_KEY) || "",
+        geeAuth: mode,
+        geeRefreshToken: mode === "google" ? (localStorage.getItem(GEE_TOKEN_KEY) || "") : "",
+        geeServiceAccount: mode === "service_account" ? account.raw : "",
       };
     },
+    apply({ provider, model }) {
+      if (provider && providers.some((item) => item.id === provider)) {
+        providerEl.value = provider;
+      }
+      shownProvider = providerEl.value;
+      syncProvider(providers);
+      syncModelControl(model ?? "");
+      persist();
+    },
+    defaultFor(id) {
+      return defaultModel(providers, id);
+    },
+    onChange(listener) {
+      listeners.push(listener);
+    },
   };
+}
+
+function geeNonceMatches(nonce) {
+  if (!nonce) return false;
+  try {
+    return sessionStorage.getItem("openchatgis.geeNonce") === nonce;
+  } catch (_err) {
+    return false;
+  }
+}
+
+function takeJustSaved() {
+  try {
+    if (sessionStorage.getItem("openchatgis.geeJustSaved") !== "1") return false;
+    sessionStorage.removeItem("openchatgis.geeJustSaved");
+    return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
+function newNonce() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+let savedToastTimer = 0;
+
+function showSavedToast(text) {
+  const toast = document.getElementById("save-toast");
+  if (!toast) return;
+  toast.textContent = text;
+  toast.classList.remove("hidden");
+  clearTimeout(savedToastTimer);
+  savedToastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
 }
 
 function loadSettings() {
@@ -186,6 +424,29 @@ function defaultModel(providers, id) {
   return found?.default_model || "";
 }
 
+function fillSelect(select, models) {
+  select.replaceChildren();
+  for (const name of models) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.appendChild(option);
+  }
+}
+
 function cleanKey(value) {
   return String(value || "").replace(/\s+/g, "");
+}
+
+function parseServiceAccount(text) {
+  let info;
+  try {
+    info = JSON.parse(text);
+  } catch (_err) {
+    throw new Error("Service account key is not valid JSON.");
+  }
+  if (!info || info.type !== "service_account" || !info.private_key || !info.client_email) {
+    throw new Error("Use a Google service account JSON key.");
+  }
+  return info;
 }

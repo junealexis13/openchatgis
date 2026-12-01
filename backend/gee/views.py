@@ -1,14 +1,17 @@
 """Google OAuth for Earth Engine.
 
 The refresh token is handed to the browser and is not stored on the server.
-The session cookie only keeps the short-lived `state` value for this redirect.
+The OAuth `state` is a signed value, so the callback does not need the session
+cookie to survive the redirect through Google.
 """
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
+from django.core import signing
 from django.http import HttpResponse, HttpResponseRedirect
 from django.views.decorators.http import require_GET
 
@@ -17,6 +20,9 @@ from runtime_config import gee_client_id, gee_client_secret, gee_redirect_uri
 
 _AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
+_STATE_SALT = "openchatgis.gee"
+_STATE_MAX_AGE = 15 * 60
+_NONCE_RE = re.compile(r"^[A-Za-z0-9]{16,80}$")
 
 
 @require_GET
@@ -28,15 +34,28 @@ def gee_start(request):
             "Set GEE_OAUTH_CLIENT_ID and GEE_OAUTH_CLIENT_SECRET in the server environment, then try again.",
             error="Earth Engine OAuth client is not configured on the server.",
         )
-    from django.utils.crypto import get_random_string
-
-    state = get_random_string(32)
-    request.session["gee_oauth_state"] = state
-    request.session["gee_oauth_popup"] = request.GET.get("popup") == "1"
+    redirect = gee_redirect_uri()
+    here = _request_origin(request)
+    there = _redirect_origin(redirect)
+    if here and there and here != there:
+        return _page(
+            "Open Earth Engine login from the redirect address",
+            f"This tab is {here}, and Google sends the login back to {there}. Open {there} and click Connect from that address.",
+            error="Earth Engine login was started from a different address than the OAuth redirect.",
+        )
+    nonce = request.GET.get("nonce", "")
+    if not _NONCE_RE.fullmatch(nonce):
+        return _page(
+            "Earth Engine login failed",
+            "Start the login with the Connect button.",
+            error="Earth Engine login did not include a valid nonce.",
+        )
+    popup = request.GET.get("popup") == "1"
+    state = signing.dumps({"n": nonce, "p": 1 if popup else 0}, salt=_STATE_SALT)
     query = urllib.parse.urlencode(
         {
             "client_id": client_id,
-            "redirect_uri": gee_redirect_uri(),
+            "redirect_uri": redirect,
             "response_type": "code",
             "scope": " ".join(SCOPES),
             "access_type": "offline",
@@ -50,21 +69,23 @@ def gee_start(request):
 
 @require_GET
 def gee_callback(request):
-    popup = bool(request.session.pop("gee_oauth_popup", False))
+    parsed = _read_state(request.GET.get("state", ""))
+    popup = bool(parsed and parsed["popup"])
+    nonce = parsed["nonce"] if parsed else ""
     error = request.GET.get("error")
     if error:
         return _page(
             "Earth Engine was not connected",
             f"Google returned: {error}",
             error=error,
+            nonce=nonce,
             popup=popup,
         )
-    expected = request.session.pop("gee_oauth_state", "")
-    if not expected or request.GET.get("state") != expected:
+    if not parsed:
         return _page(
             "Earth Engine login failed",
-            "The login state did not match. Close this window and try Connect again.",
-            error="OAuth state did not match.",
+            "This login could not be verified. Close this window and click Connect again.",
+            error="OAuth state could not be verified.",
             popup=popup,
         )
     code = request.GET.get("code", "")
@@ -73,6 +94,7 @@ def gee_callback(request):
             "Earth Engine login failed",
             "Google did not return a code.",
             error="Missing authorization code.",
+            nonce=nonce,
             popup=popup,
         )
     try:
@@ -82,6 +104,7 @@ def gee_callback(request):
             "Earth Engine login failed",
             "The server could not exchange the Google code. Check the OAuth client id, secret, and redirect URI.",
             error=str(exc)[:300],
+            nonce=nonce,
             popup=popup,
         )
     refresh = token.get("refresh_token") or ""
@@ -90,14 +113,45 @@ def gee_callback(request):
             "Earth Engine did not return a refresh token",
             "Remove openchatgis from your Google Account permissions and connect again.",
             error="Google did not return a refresh token.",
+            nonce=nonce,
             popup=popup,
         )
     return _page(
         "Earth Engine connected",
         "Returning to the original tab.",
         refresh_token=refresh,
+        nonce=nonce,
         popup=popup,
     )
+
+
+def _read_state(value):
+    if not value:
+        return None
+    try:
+        data = signing.loads(value, salt=_STATE_SALT, max_age=_STATE_MAX_AGE)
+    except signing.BadSignature:
+        return None
+    if not isinstance(data, dict):
+        return None
+    nonce = data.get("n")
+    if not isinstance(nonce, str) or not _NONCE_RE.fullmatch(nonce):
+        return None
+    return {"nonce": nonce, "popup": data.get("p") == 1}
+
+
+def _request_origin(request):
+    host = request.get_host()
+    if not host:
+        return ""
+    return f"{request.scheme}://{host}".lower()
+
+
+def _redirect_origin(uri):
+    parsed = urllib.parse.urlsplit(uri)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return ""
+    return f"{parsed.scheme}://{parsed.netloc}".lower()
 
 
 def _exchange(code):
@@ -123,12 +177,13 @@ def _exchange(code):
         raise RuntimeError(detail) from exc
 
 
-def _page(title, message, refresh_token="", error=None, popup=False):
+def _page(title, message, refresh_token="", error=None, nonce="", popup=False):
     payload = json.dumps(
         {
             "type": "openchatgis-gee",
             "refreshToken": refresh_token,
             "error": error,
+            "nonce": nonce,
         }
     )
     popup_flag = "true" if popup else "false"
@@ -145,9 +200,13 @@ def _page(title, message, refresh_token="", error=None, popup=False):
   <script>
     const payload = {payload};
     const isPopup = {popup_flag} || window.name === "openchatgis-gee";
+    let sameTab = false;
     try {{
-      if (payload.refreshToken) {{
+      sameTab = Boolean(payload.nonce) && sessionStorage.getItem("openchatgis.geeNonce") === payload.nonce;
+      if (payload.refreshToken && sameTab) {{
         localStorage.setItem("openchatgis.geeRefreshToken", payload.refreshToken);
+        sessionStorage.setItem("openchatgis.geeJustSaved", "1");
+        sessionStorage.removeItem("openchatgis.geeNonce");
       }}
     }} catch (err) {{}}
     try {{

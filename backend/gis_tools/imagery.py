@@ -21,6 +21,7 @@ _SENTINEL2 = {
     "scale": 10,
     "scene_noun": "Sentinel-2 scene(s)",
     "uses_scene_cloud": True,
+    "collections": ["COPERNICUS/S2_SR_HARMONIZED"],
 }
 _LANDSAT = {
     "id": "landsat",
@@ -29,6 +30,7 @@ _LANDSAT = {
     "scale": 30,
     "scene_noun": "Landsat 8/9 scene(s)",
     "uses_scene_cloud": True,
+    "collections": ["LANDSAT/LC08/C02/T1_L2", "LANDSAT/LC09/C02/T1_L2"],
 }
 _MODIS = {
     "id": "modis",
@@ -37,6 +39,7 @@ _MODIS = {
     "scale": 500,
     "scene_noun": "MODIS 8-day composite(s)",
     "uses_scene_cloud": False,
+    "collections": ["MODIS/061/MOD09A1", "MODIS/061/MYD09A1"],
 }
 _BY_LEVEL = {
     "barangay": _SENTINEL2,
@@ -139,6 +142,48 @@ def coverage_text(sensor, count, start, end, cloud):
     return text
 
 
+def image_metadata(prepared, *, product, requested_date):
+    """Summary shown on the map, plus one record per scene for the popup."""
+    sensor = prepared["sensor"]
+    scenes = list(prepared.get("scenes") or [])
+    sensors = []
+    for scene in scenes:
+        name = scene.get("sensor") or ""
+        if name and name not in sensors:
+            sensors.append(name)
+    dates = [scene["date"] for scene in scenes if scene.get("date")]
+    if len(scenes) == 1:
+        shown_date = scenes[0].get("date") or requested_date
+        shown_asset = scenes[0].get("asset") or ""
+        shown_sensor = scenes[0].get("sensor") or sensor["label"]
+    else:
+        shown_date = dates[0] if dates and dates[0] == dates[-1] else (
+            f"{dates[0]} to {dates[-1]}" if dates else requested_date
+        )
+        shown_asset = " + ".join(sensor.get("collections") or [])
+        shown_sensor = sensors[0] if len(sensors) == 1 else sensor["label"]
+    metadata = {
+        "product": product,
+        "sensor": shown_sensor,
+        "date": shown_date,
+        "asset": shown_asset,
+        "requested_date": requested_date,
+        "pixel_m": sensor["pixel_m"],
+        "level": sensor["level"],
+        "composite": "median",
+        "window_start": prepared["start"],
+        "window_end": prepared["end"],
+        "scene_count": prepared["count"],
+        "collections": list(sensor.get("collections") or []),
+        "scenes": scenes,
+    }
+    if sensor.get("uses_scene_cloud"):
+        metadata["max_cloud"] = prepared["cloud"]
+    if prepared["count"] > len(scenes):
+        metadata["scenes_listed"] = len(scenes)
+    return metadata
+
+
 def map_url(image, vis=None):
     map_id = image.getMapId(vis or {})
     return map_id["tile_fetcher"].url_format
@@ -176,7 +221,12 @@ def run_for(ctx, *, code, date, window_days, max_cloud, compute):
         return extra
 
     try:
-        extra = run_with_ee(ctx.gee_refresh_token, ctx.gee_project, _call)
+        extra = run_with_ee(
+            ctx.gee_refresh_token,
+            ctx.gee_project,
+            _call,
+            ctx.gee_service_account,
+        )
     except GeeError as exc:
         raise ToolError(str(exc)) from exc
     except ToolError:
@@ -200,6 +250,10 @@ def _median(ee, geometry, day, window, cloud, level):
     count = int(collection.size().getInfo() or 0)
     if count == 0:
         raise ToolError(_empty_message(sensor, start, end, cloud))
+    try:
+        scenes = _scene_rows(ee, collection)
+    except Exception:
+        scenes = []
     return {
         "image": collection.median().clip(geom),
         "geom": geom,
@@ -207,7 +261,72 @@ def _median(ee, geometry, day, window, cloud, level):
         "start": start,
         "end": end,
         "sensor": sensor,
+        "scenes": scenes,
     }
+
+
+def _scene_rows(ee, collection):
+    def to_feature(image):
+        image = ee.Image(image)
+        return ee.Feature(None, {
+            "date": image.get("ocg_date"),
+            "asset": image.get("ocg_asset"),
+            "sensor": image.get("ocg_sensor"),
+            "id": image.get("ocg_id"),
+            "cloud": image.get("ocg_cloud"),
+        })
+
+    listed = collection.sort("system:time_start").limit(40).toList(40).map(to_feature)
+    payload = ee.FeatureCollection(listed).getInfo() or {}
+    rows = []
+    for feature in payload.get("features") or []:
+        props = feature.get("properties") or {}
+        date = _text(props.get("date"))
+        asset = _text(props.get("asset"))
+        sensor = _pretty_sensor(_text(props.get("sensor")))
+        image_id = _text(props.get("id"))
+        if not date and not asset and not sensor:
+            continue
+        row = {
+            "date": date,
+            "asset": asset or image_id,
+            "sensor": sensor,
+        }
+        if image_id:
+            row["id"] = image_id
+        cloud = _cloud(props.get("cloud"))
+        if cloud is not None:
+            row["cloud_percent"] = cloud
+        rows.append(row)
+    return rows
+
+
+def _text(value):
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _cloud(value):
+    if value is None or value == "":
+        return None
+    try:
+        return round(float(value), 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def _pretty_sensor(value):
+    key = value.upper().replace(" ", "_")
+    return {
+        "SENTINEL-2A": "Sentinel-2A",
+        "SENTINEL-2B": "Sentinel-2B",
+        "SENTINEL-2C": "Sentinel-2C",
+        "LANDSAT_8": "Landsat 8",
+        "LANDSAT_9": "Landsat 9",
+        "MODIS_TERRA": "MODIS Terra",
+        "MODIS_AQUA": "MODIS Aqua",
+    }.get(key, value)
 
 
 def _empty_message(sensor, start, end, cloud):
@@ -246,7 +365,13 @@ def _sentinel2(ee, geom, start, end, cloud):
             .multiply(0.0001)
             .rename(BANDS)
         )
-        return _valid_reflectance(ee, scaled.updateMask(bad.Not()))
+        return _valid_reflectance(ee, scaled.updateMask(bad.Not())).set({
+            "ocg_date": ee.Date(image.get("system:time_start")).format("YYYY-MM-dd"),
+            "ocg_asset": image.get("PRODUCT_ID"),
+            "ocg_sensor": image.get("SPACECRAFT_NAME"),
+            "ocg_id": image.id(),
+            "ocg_cloud": image.get("CLOUDY_PIXEL_PERCENTAGE"),
+        })
 
     return (
         ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
@@ -272,7 +397,13 @@ def _landsat(ee, geom, start, end, cloud):
             .add(-0.2)
             .rename(BANDS)
         )
-        return _valid_reflectance(ee, scaled.updateMask(bad.Not()))
+        return _valid_reflectance(ee, scaled.updateMask(bad.Not())).set({
+            "ocg_date": image.get("DATE_ACQUIRED"),
+            "ocg_asset": image.get("LANDSAT_PRODUCT_ID"),
+            "ocg_sensor": image.get("SPACECRAFT_ID"),
+            "ocg_id": image.id(),
+            "ocg_cloud": image.get("CLOUD_COVER"),
+        })
 
     landsat8 = ee.ImageCollection("LANDSAT/LC08/C02/T1_L2")
     landsat9 = ee.ImageCollection("LANDSAT/LC09/C02/T1_L2")
@@ -286,7 +417,7 @@ def _landsat(ee, geom, start, end, cloud):
 
 
 def _modis(ee, geom, start, end):
-    def prep(image):
+    def prep(image, sensor_name):
         qa = image.select("StateQA")
         cloud_state = qa.bitwiseAnd(3)
         shadow = qa.rightShift(2).bitwiseAnd(1)
@@ -304,8 +435,20 @@ def _modis(ee, geom, start, end):
             .multiply(0.0001)
             .rename(BANDS)
         )
-        return _valid_reflectance(ee, scaled.updateMask(bad.Not()))
+        stamped = _valid_reflectance(ee, scaled.updateMask(bad.Not()))
+        return stamped.set({
+            "ocg_date": ee.Date(image.get("system:time_start")).format("YYYY-MM-dd"),
+            "ocg_asset": image.id(),
+            "ocg_sensor": sensor_name,
+            "ocg_id": image.id(),
+        })
 
-    terra = ee.ImageCollection("MODIS/061/MOD09A1")
-    aqua = ee.ImageCollection("MODIS/061/MYD09A1")
-    return terra.merge(aqua).filterBounds(geom).filterDate(start, end).map(prep)
+    def terra(image):
+        return prep(image, "MODIS Terra")
+
+    def aqua(image):
+        return prep(image, "MODIS Aqua")
+
+    terra_col = ee.ImageCollection("MODIS/061/MOD09A1").map(terra)
+    aqua_col = ee.ImageCollection("MODIS/061/MYD09A1").map(aqua)
+    return terra_col.merge(aqua_col).filterBounds(geom).filterDate(start, end)

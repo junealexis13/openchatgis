@@ -1,6 +1,6 @@
 # openchatgis
 
-A plain chat window under a map canvas. You bring an LLM API key. The server uses it for that request and does not save it. Boundary lookup reads a Philippines GeoParquet. Indices and composites come from Google Earth Engine, after you sign in with Google. A barangay uses Sentinel-2. A municipality uses Landsat 8/9. A province or region uses MODIS.
+A plain chat window under a map canvas. You bring an LLM API key. The server uses it for that request and does not save it. Boundary lookup reads a Philippines GeoParquet. Indices and composites come from Google Earth Engine, after you sign in with Google or connect a service account. A barangay uses Sentinel-2. A municipality uses Landsat 8/9. A province or region uses MODIS.
 
 The supported way to run it is Docker. The image is Python 3.12. The `.venv` in this repo is older and is not used.
 
@@ -17,6 +17,8 @@ Pick a provider, type a model if you want something other than the default, and 
 
 ## Earth Engine login
 
+Open **Settings** and choose **Google account** or **Service account**. The credential stays in this browser and is sent with the chat request. The server does not save it.
+
 A Google login does not create a service account. It gives this app a refresh token, and Earth Engine then issues short-lived access tokens. The refresh token stays in the browser.
 
 One-time, for whoever deploys the app:
@@ -27,7 +29,9 @@ One-time, for whoever deploys the app:
 4. Add this authorized redirect URI: `http://localhost:8000/auth/gee/callback`
 5. Put the client id and secret in `.env` as `GEE_OAUTH_CLIENT_ID` and `GEE_OAUTH_CLIENT_SECRET`.
 
-Then in the app, open **Earth Engine**, enter the Cloud project id that is registered for Earth Engine, and click **Connect**.
+Then in the app, open **Settings**, choose **Google account**, enter the Cloud project id that is registered for Earth Engine, and click **Connect**.
+
+To use a service account instead, choose **Service account**, paste the JSON key or choose the key file, and set the Cloud project id. If that field is empty, the key's `project_id` is used. The service account must be registered for Earth Engine, and the Earth Engine API must be enabled on its project. Google sign-in is not required for this option.
 
 For a public hostname, change `GEE_OAUTH_REDIRECT_URI` to `https://your-host/auth/gee/callback`, add that URI on the OAuth client, and set `CSRF_TRUSTED_ORIGINS` to `https://your-host`. Set `BEHIND_PROXY=1` when a proxy terminates TLS.
 

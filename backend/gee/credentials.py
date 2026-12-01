@@ -1,9 +1,11 @@
-"""Build a short-lived Earth Engine client from a browser-held refresh token.
+"""Build a short-lived Earth Engine client from a browser-held credential.
 
+The browser sends either a Google refresh token or a service account JSON key.
 ee.Initialize replaces process-global credentials, so every call holds _lock
 for the whole Earth Engine round trip. Requests wait instead of mixing tokens.
 """
 
+import json
 import threading
 
 from runtime_config import gee_client_id, gee_client_secret, gee_configured
@@ -20,30 +22,82 @@ class GeeError(Exception):
     pass
 
 
-def connection_note(refresh_token, project):
+def service_account_text(value):
+    if isinstance(value, dict):
+        return json.dumps(value)
+    return str(value or "")
+
+
+def secret_values(refresh_token="", service_account_json=""):
+    values = []
+    token = (refresh_token or "").strip()
+    if token:
+        values.append(token)
+    raw = (service_account_json or "").strip()
+    if raw:
+        values.append(raw)
+        info = _parse_service_account(raw)
+        key = str(info.get("private_key") or "") if info else ""
+        if key:
+            values.append(key)
+    secret = gee_client_secret()
+    if secret:
+        values.append(secret)
+    return values
+
+
+def connection_note(refresh_token, project, service_account_json=""):
+    raw = (service_account_json or "").strip()
+    if raw:
+        if _service_account_ready(raw, project):
+            return "Earth Engine is connected for this user with a service account."
+        return (
+            "The service account key is missing or incomplete. Tell the user to "
+            "paste a Google service account JSON key in Settings and set the Cloud project id. "
+            "Do not invent an index value or describe a composite you did not compute."
+        )
     if not gee_configured():
         return (
-            "Earth Engine OAuth client is not configured on this server, "
-            "so indices and composites cannot run. Tell the user the deployer must set "
+            "Earth Engine Google sign-in is not configured on this server, "
+            "so that login cannot run. A service account key in Settings still works. "
+            "Otherwise tell the user the deployer must set "
             "GEE_OAUTH_CLIENT_ID and GEE_OAUTH_CLIENT_SECRET."
         )
     if not (refresh_token or "").strip() or not (project or "").strip():
         return (
-            "Earth Engine is not connected for this user. Tell them to click "
-            "Earth Engine, sign in with Google, and set the Cloud project id. "
+            "Earth Engine is not connected for this user. Tell them to open Settings, "
+            "then either sign in with Google or paste a service account JSON key, "
+            "and set the Cloud project id. "
             "Do not invent an index value or describe a composite you did not compute."
         )
     return "Earth Engine is connected for this user."
 
 
-def run_with_ee(refresh_token, project, fn):
+def run_with_ee(refresh_token, project, fn, service_account_json=""):
+    raw = (service_account_json or "").strip()
+    if raw:
+        info = _require_service_account(raw)
+        project_id = (project or "").strip() or str(info.get("project_id") or "").strip()
+        if not project_id:
+            raise GeeError(
+                "Cloud project id is missing. Set it in Settings, or use a key that includes project_id."
+            )
+        import ee
+        from google.oauth2 import service_account
+
+        creds = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        with _lock:
+            ee.Initialize(credentials=creds, project=project_id)
+            return fn(ee)
+
     client_id = gee_client_id()
     client_secret = gee_client_secret()
     token = (refresh_token or "").strip()
     project_id = (project or "").strip()
     if not client_id or not client_secret:
         raise GeeError(
-            "Earth Engine OAuth client is not configured on the server."
+            "Earth Engine Google sign-in is not configured on the server. "
+            "Use a service account key, or ask the deployer to set the OAuth client."
         )
     if not token or not project_id:
         raise GeeError(
@@ -64,3 +118,34 @@ def run_with_ee(refresh_token, project, fn):
     with _lock:
         ee.Initialize(credentials=creds, project=project_id)
         return fn(ee)
+
+
+def _parse_service_account(raw):
+    try:
+        info = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(info, dict):
+        return None
+    return info
+
+
+def _service_account_ready(raw, project):
+    info = _parse_service_account(raw)
+    if not info:
+        return False
+    if info.get("type") != "service_account":
+        return False
+    if not info.get("private_key") or not info.get("client_email"):
+        return False
+    project_id = (project or "").strip() or str(info.get("project_id") or "").strip()
+    return bool(project_id)
+
+
+def _require_service_account(raw):
+    info = _parse_service_account(raw)
+    if info is None:
+        raise GeeError("Service account key is not valid JSON.")
+    if info.get("type") != "service_account" or not info.get("private_key") or not info.get("client_email"):
+        raise GeeError("Use a Google service account JSON key with client_email and private_key.")
+    return info

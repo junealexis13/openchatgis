@@ -20,27 +20,26 @@ export function initChat({ settings, map }) {
 
   let chats = loadChats();
   let activeId = localStorage.getItem(ACTIVE_KEY);
+  const initialConfig = settings.read();
   if (!chats.some((chat) => chat.id === activeId)) {
     activeId = chats[0]?.id || createChat().id;
   }
   let running = false;
+  settings.onChange(() => {
+    const chat = active();
+    if (!chat) return;
+    const config = settings.read();
+    chat.provider = config.provider;
+    chat.model = config.model;
+    save();
+    renderList();
+  });
+  ensureSession(active());
 
   renderList();
   renderTranscript();
 
-  newChatBtn.addEventListener("click", () => {
-    if (running) return;
-    const current = active();
-    if (current && current.messages.length === 0) {
-      input.focus();
-      return;
-    }
-    createChat();
-    map.clearOverlays();
-    renderList();
-    renderTranscript();
-    input.focus();
-  });
+  newChatBtn.addEventListener("click", startFreshSession);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -69,8 +68,7 @@ export function initChat({ settings, map }) {
       chat.title = message.slice(0, 48);
     }
     if (!typed) input.value = "";
-    running = true;
-    send.disabled = true;
+    setBusy(true);
     map.clearOverlays();
     renderList();
     renderTranscript();
@@ -83,6 +81,7 @@ export function initChat({ settings, map }) {
           base_url: config.baseUrl,
           api_key: config.apiKey,
           gee_refresh_token: config.geeRefreshToken,
+          gee_service_account: config.geeServiceAccount,
           gee_project: config.geeProject,
           messages: chat.messages
             .filter((item) => item.role === "user" || item.role === "assistant")
@@ -94,8 +93,7 @@ export function initChat({ settings, map }) {
       pending.remove();
       chat.messages.push({ role: "error", content: err.message || "request failed" });
     }
-    running = false;
-    send.disabled = false;
+    setBusy(false);
     save();
     renderList();
     renderTranscript();
@@ -152,7 +150,7 @@ export function initChat({ settings, map }) {
 
   function showPending(text) {
     const node = document.createElement("div");
-    node.className = "tool";
+    node.className = "text-neutral-500 text-sm mb-2";
     node.textContent = text;
     transcript.appendChild(node);
     return {
@@ -173,11 +171,25 @@ export function initChat({ settings, map }) {
   }
 
   function createChat() {
-    const chat = { id: String(Date.now()), title: "New chat", messages: [] };
+    const config = settings.read();
+    const provider = config.provider;
+    const model = config.model || settings.defaultFor(provider);
+    const chat = { id: String(Date.now()), title: "New session", messages: [], provider, model };
     chats.unshift(chat);
     activeId = chat.id;
+    settings.apply({ provider, model });
     save();
     return chat;
+  }
+
+  function ensureSession(chat) {
+    if (!chat) return;
+    if (!chat.provider || !chat.model) {
+      chat.provider = initialConfig.provider;
+      chat.model = initialConfig.model || settings.defaultFor(initialConfig.provider);
+      save();
+    }
+    settings.apply({ provider: chat.provider, model: chat.model });
   }
 
   function renderList() {
@@ -185,11 +197,14 @@ export function initChat({ settings, map }) {
     for (const chat of chats) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = chat.title || "New chat";
-      if (chat.id === activeId) button.classList.add("active");
+      button.className = "block w-full text-left border-b border-neutral-200 rounded-none bg-white px-2 py-2 truncate cursor-pointer";
+      button.textContent = chat.title || "New session";
+      if (chat.model) button.title = chat.model;
+      if (chat.id === activeId) button.classList.add("bg-neutral-200");
       button.addEventListener("click", () => {
         if (running || chat.id === activeId) return;
         activeId = chat.id;
+        ensureSession(chat);
         map.clearOverlays();
         save();
         renderList();
@@ -204,7 +219,7 @@ export function initChat({ settings, map }) {
     const chat = active();
     if (!chat || chat.messages.length === 0) {
       const hint = document.createElement("div");
-      hint.className = "hint";
+      hint.className = "text-neutral-500 text-sm";
       hint.textContent = "Ask for a boundary, an index, or a composite. Example: NDVI of Barangay San Antonio, Makati.";
       transcript.appendChild(hint);
       return;
@@ -229,12 +244,12 @@ export function initChat({ settings, map }) {
   function renderText(message) {
     const node = document.createElement("div");
     node.className = message.role === "user"
-      ? "user"
+      ? "bg-neutral-100 border border-neutral-200 rounded px-2 py-2 mb-2 ml-auto max-w-[85%] whitespace-pre-wrap"
       : message.role === "assistant"
-        ? "assistant"
+        ? "mb-2 whitespace-pre-wrap"
         : message.role === "error"
-          ? "error"
-          : "tool";
+          ? "text-red-900 text-sm mb-2"
+          : "text-neutral-500 text-sm mb-2";
     node.textContent = message.content || "";
     return node;
   }
@@ -246,15 +261,15 @@ export function initChat({ settings, map }) {
       : "choice";
     const closed = message.answered != null;
     const node = document.createElement("div");
-    node.className = "prompt";
+    node.className = "mb-2 p-2 border border-neutral-300 rounded bg-white max-w-[85%]";
     const label = document.createElement("div");
-    label.className = "label";
+    label.className = "mb-2 text-sm";
     label.textContent = String(prompt.label || "Choose").slice(0, 180);
     node.appendChild(label);
 
     if (kind === "date" || kind === "number") {
       const row = document.createElement("div");
-      row.className = "row";
+      row.className = "flex flex-wrap items-center gap-1.5";
       const field = document.createElement("input");
       field.type = kind === "date" ? "date" : "number";
       if (kind === "number") {
@@ -262,6 +277,7 @@ export function initChat({ settings, map }) {
         if (prompt.min != null) field.min = String(prompt.min);
         if (prompt.max != null) field.max = String(prompt.max);
       }
+      field.className = "border border-neutral-300 rounded px-2 py-1 bg-white";
       field.disabled = closed;
       if (!closed && typeof message.draft === "string") field.value = message.draft;
       field.addEventListener("input", () => {
@@ -275,7 +291,7 @@ export function initChat({ settings, map }) {
       }
       const use = document.createElement("button");
       use.type = "button";
-      use.className = "primary";
+      use.className = "px-2 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer disabled:opacity-50";
       use.textContent = kind === "date" ? "Use this date" : "Use this value";
       use.disabled = closed;
       use.addEventListener("click", () => {
@@ -296,7 +312,7 @@ export function initChat({ settings, map }) {
     }
 
     const options = document.createElement("div");
-    options.className = "options";
+    options.className = "flex flex-col gap-1.5";
     const items = Array.isArray(prompt.options) ? prompt.options : [];
     for (const item of items.slice(0, 8)) {
       const labelText = String(item?.label || item?.value || "").trim();
@@ -304,14 +320,32 @@ export function initChat({ settings, map }) {
       if (!labelText || !value) continue;
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "text-left px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer disabled:opacity-50";
       button.textContent = labelText;
       button.disabled = closed;
-      if (message.answered === value) button.classList.add("selected");
+      if (message.answered === value) button.classList.add("bg-neutral-900", "text-white", "border-neutral-900");
       button.addEventListener("click", () => choose(message, value));
       options.appendChild(button);
     }
     node.appendChild(options);
     return node;
+  }
+
+  function startFreshSession() {
+    if (running) return;
+    input.value = "";
+    const current = active();
+    if (!current || current.messages.length > 0) createChat();
+    map.reset();
+    renderList();
+    renderTranscript();
+    input.focus();
+  }
+
+  function setBusy(value) {
+    running = value;
+    send.disabled = value;
+    newChatBtn.disabled = value;
   }
 
   function save() {

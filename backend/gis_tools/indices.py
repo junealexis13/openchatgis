@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from gis_tools.base import ToolResult, ToolSpec
-from gis_tools.imagery import coverage_text, date_request, map_url, mean_of, outline_layer, run_for
+from gis_tools.imagery import coverage_text, date_request, image_metadata, map_url, mean_of, outline_layer, run_for
 from gis_tools.registry import register
 
 _GREEN = ["d73027", "fdae61", "ffffbf", "a6d96a", "1a9850"]
@@ -176,6 +176,11 @@ def _run(args, ctx):
                 "type": "tile",
                 "url": extra["tile_url"],
                 "name": spec["label"],
+                "metadata": image_metadata(
+                    prepared,
+                    product=spec["label"],
+                    requested_date=args.date,
+                ),
                 "legend": {
                     "min": spec["min"],
                     "max": spec["max"],

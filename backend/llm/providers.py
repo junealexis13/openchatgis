@@ -4,16 +4,33 @@ Add a provider by appending to PROVIDERS. OpenAI-compatible hosts only need a
 base URL. Official SDKs are used for Anthropic and Google.
 """
 
+OPENAI_MODELS = [
+    "gpt-6-luna",
+    "gpt-6.1-terra",
+    "gpt-6.1-sol",
+    "gpt-6.2-sol",
+    "gpt-6.2-astra",
+]
+
+ANTHROPIC_MODELS = [
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+]
+
 PROVIDERS = {
     "openai": {
         "label": "OpenAI",
-        "default_model": "gpt-6-luna",
+        "default_model": "gpt-6.2-astra",
+        "models": OPENAI_MODELS,
         "kind": "openai",
         "base_url": None,
     },
     "anthropic": {
         "label": "Anthropic",
-        "default_model": "claude-haiku-5-5",
+        "default_model": "claude-opus-5-5",
+        "models": ANTHROPIC_MODELS,
         "kind": "anthropic",
         "base_url": None,
     },
@@ -50,6 +67,7 @@ def public_providers():
             "id": key,
             "label": spec["label"],
             "default_model": spec["default_model"],
+            "models": list(spec.get("models") or []),
             "needs_base_url": key == "custom",
         }
         for key, spec in PROVIDERS.items()

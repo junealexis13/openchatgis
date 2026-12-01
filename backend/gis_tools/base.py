@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ValidationError
 
-from runtime_config import gee_client_secret
+from gee.credentials import secret_values
 
 
 def scrub(text, *secrets):
@@ -23,6 +23,7 @@ def scrub(text, *secrets):
 class ToolContext:
     gee_refresh_token: str = ""
     gee_project: str = ""
+    gee_service_account: str = ""
 
 
 @dataclass
@@ -74,4 +75,4 @@ class ToolSpec:
 
     @staticmethod
     def _clean(text, ctx, limit=1500):
-        return scrub(text, ctx.gee_refresh_token, gee_client_secret())[:limit]
+        return scrub(text, *secret_values(ctx.gee_refresh_token, ctx.gee_service_account))[:limit]

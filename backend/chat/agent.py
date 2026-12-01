@@ -36,20 +36,31 @@ Rules:
 """
 
 
-def run_agent(*, messages, provider, model, api_key, base_url, gee_refresh_token, gee_project):
+def run_agent(
+    *,
+    messages,
+    provider,
+    model,
+    api_key,
+    base_url,
+    gee_refresh_token,
+    gee_project,
+    gee_service_account="",
+):
     llm = build_model(provider, model, api_key, base_url)
     specs = all_tools()
     bound = llm.bind_tools(_langchain_tools(specs))
     ctx = ToolContext(
         gee_refresh_token=gee_refresh_token or "",
         gee_project=gee_project or "",
+        gee_service_account=gee_service_account or "",
     )
     system = (
         _SYSTEM
         + "\nBoundary files: "
         + catalog.summary()
         + "\n"
-        + connection_note(ctx.gee_refresh_token, ctx.gee_project)
+        + connection_note(ctx.gee_refresh_token, ctx.gee_project, ctx.gee_service_account)
     )
     lc_messages = [SystemMessage(content=system)]
     for message in messages:
