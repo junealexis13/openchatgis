@@ -50,6 +50,8 @@ export PYTHONUNBUFFERED=1
 export PYTHONPATH="${ROOT}/backend"
 export DJANGO_SETTINGS_MODULE=config.settings
 
+"${ROOT}/.venv/bin/python" "${ROOT}/scripts/fetch_boundaries.py"
+
 (
   cd backend
   "${ROOT}/.venv/bin/python" manage.py collectstatic --noinput

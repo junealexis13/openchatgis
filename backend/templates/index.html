@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Manrope:wght@200..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -17,190 +18,199 @@
             sans: ["Manrope", "ui-sans-serif", "system-ui", "sans-serif"],
             title: ["EB Garamond", "Georgia", "serif"],
           },
+          colors: {
+            ink: "#141311",
+            panel: "#1c1b19",
+            raised: "#242320",
+            line: "#34322e",
+            paper: "#eceae4",
+            muted: "#9a958c",
+            brass: "#c4a574",
+            clay: "#e7a598",
+          },
         },
       },
     };
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=4">
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
 </head>
-<body class="h-full text-sm text-neutral-900 bg-neutral-100">
-  <div id="welcome" class="fixed inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-    <div class="w-full max-w-md bg-white border border-neutral-300 rounded p-5">
-      <h2 id="welcome-title" class="font-title text-2xl font-bold leading-tight mb-2">Welcome to <strong>openChatGIS</strong></h2>
+<body class="h-full text-sm text-paper bg-ink">
+  <div id="welcome" class="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="w-full max-w-md bg-panel border border-line rounded p-5">
+      <h2 id="welcome-title" class="font-title text-2xl font-bold leading-tight mb-2 text-brass">Welcome to <strong>openChatGIS</strong></h2>
       <!-- Personal message: edit the paragraph below. -->
-      <p class="text-neutral-600 leading-relaxed mb-4 text-justify">Hi! Welcome to my passion projects: <strong>openChatGIS</strong>.
+      <p class="text-muted leading-relaxed mb-4 text-justify">Hi! Welcome to my passion projects: <strong class="text-paper">openChatGIS</strong>.
         <br><br>This is a tool that allows you to chat with an llm and issue GIS commands to it through a chat interface. Everything you see is built to make your GIS workflows more efficient and less repetitive. The goal is to make it easier to use GIS tools and data in your daily work.
         <br><br>The project is still in development, so expect some bugs (sorry for that!). Features to be added in the future. Feel free to reach out to me if you have any questions or feedback.
         <br>Thank you for using openChatGIS!
         <br>
         <br><b>June Alexis</b>
       </p>
-      <button type="button" id="welcome-close" class="px-3 py-1.5 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer">Continue</button>
+      <button type="button" id="welcome-close" class="px-3 py-1.5 bg-brass text-ink border border-brass rounded cursor-pointer">Continue</button>
     </div>
   </div>
-  <div id="about" class="hidden fixed inset-0 z-[1400] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="about-title" aria-hidden="true">
-    <div class="w-full max-w-2xl max-h-[min(85vh,42rem)] flex flex-col bg-white border border-neutral-300 rounded">
-      <div class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-neutral-300">
-        <h2 id="about-title" class="font-title text-xl font-bold leading-none">About</h2>
-        <button type="button" id="about-close" class="px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer">Close</button>
+  <div id="about" class="hidden fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="about-title" aria-hidden="true">
+    <div class="w-full max-w-2xl max-h-[min(85vh,42rem)] flex flex-col bg-panel border border-line rounded">
+      <div class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-line">
+        <h2 id="about-title" class="font-title text-xl font-bold leading-none text-brass">About</h2>
+        <button type="button" id="about-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
-      <div class="overflow-auto px-4 py-3 leading-relaxed text-neutral-800 space-y-4">
-        <p>A plain chat window under a map canvas. You bring an LLM API key. The server uses it for that request and does not save it. Boundary lookup reads a Philippines GeoParquet. Indices and composites come from Google Earth Engine, after you sign in with Google or connect a service account. A barangay uses Sentinel-2. A municipality uses Landsat 8/9. A province or region uses MODIS.</p>
-        <p>The supported way to run it is Docker. The image is Python 3.12. The <code class="font-mono text-xs bg-neutral-100 px-1 rounded">.venv</code> in this repo is older and is not used.</p>
+      <div class="overflow-auto px-4 py-3 leading-relaxed text-justify text-paper space-y-4">
+        <p>The interface is arranged as a chat pane situated beneath the map canvas. The language model itself is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor is selected according to the administrative level of the unit being requested, wherein a barangay is taken from Sentinel-2, a municipality from Landsat 8/9, and a province or a region from MODIS.</p>
+        <p>The supported means of running the application is Docker. The image is built on Python 3.12. The <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.venv</code> present in this repository belongs to an earlier interpreter and is not the environment utilized by the container.</p>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Run</h3>
-          <pre class="overflow-auto p-2 bg-neutral-100 border border-neutral-200 rounded text-xs font-mono">cp .env.example .env
+          <pre class="overflow-auto p-2 bg-ink border border-line rounded text-xs font-mono text-paper">cp .env.example .env
 docker compose up --build</pre>
-          <p class="mt-2">Open <code class="font-mono text-xs bg-neutral-100 px-1 rounded">http://localhost:8000</code>.</p>
-          <p class="mt-2">Pick a provider, type a model if you want something other than the default, and save an API key. The key stays in this browser.</p>
+          <p class="mt-2">Once the container is up, the application is opened at <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8000</code>.</p>
+          <p class="mt-2">A provider is then selected under Settings. A model name is entered in the event that a model other than the default is required, after which the API key is saved. The key remains in this browser.</p>
         </section>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Earth Engine login</h3>
-          <p>Open <strong>Settings</strong> and choose <strong>Google account</strong> or <strong>Service account</strong>. The credential stays in this browser and is sent with the chat request. The server does not save it.</p>
-          <p class="mt-2">A Google login does not create a service account. It gives this app a refresh token, and Earth Engine then issues short-lived access tokens. The refresh token stays in the browser.</p>
-          <p class="mt-2">One-time, for whoever deploys the app:</p>
+          <p>Under <strong>Settings</strong>, either <strong>Google account</strong> or <strong>Service account</strong> is selected. The credential remains in this browser and is attached to the chat request. The server does not store the same.</p>
+          <p class="mt-2">It should be noted that a Google sign-in does not provision a service account. What it provides is a refresh token for this application, from which Earth Engine subsequently issues short-lived access tokens. The refresh token remains in the browser.</p>
+          <p class="mt-2">The following is performed once, by whoever is deploying the application:</p>
           <ol class="list-decimal pl-5 mt-1 space-y-1">
-            <li>In Google Cloud, create an OAuth client of type <strong>Web application</strong>.</li>
-            <li>Enable the Earth Engine API on that project.</li>
-            <li>On the OAuth consent screen, add the Google account you will sign in with as a test user if the app is in testing.</li>
-            <li>Add this authorized redirect URI: <code class="font-mono text-xs bg-neutral-100 px-1 rounded">http://localhost:8000/auth/gee/callback</code></li>
-            <li>Put the client id and secret in <code class="font-mono text-xs bg-neutral-100 px-1 rounded">.env</code> as <code class="font-mono text-xs bg-neutral-100 px-1 rounded">GEE_OAUTH_CLIENT_ID</code> and <code class="font-mono text-xs bg-neutral-100 px-1 rounded">GEE_OAUTH_CLIENT_SECRET</code>.</li>
+            <li>In Google Cloud, an OAuth client of type <strong>Web application</strong> is created.</li>
+            <li>The Earth Engine API is enabled on that project.</li>
+            <li>On the OAuth consent screen, the Google account that will be used to sign in is added as a test user, in the event that the application is still under testing.</li>
+            <li>The following authorized redirect URI is registered: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8000/auth/gee/callback</code></li>
+            <li>The client id and the client secret are placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code> as <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_CLIENT_ID</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_CLIENT_SECRET</code>.</li>
           </ol>
-          <p class="mt-2">Then in the app, open <strong>Settings</strong>, choose <strong>Google account</strong>, enter the Cloud project id that is registered for Earth Engine, and click <strong>Connect</strong>.</p>
-          <p class="mt-2">To use a service account instead, choose <strong>Service account</strong>, paste the JSON key or choose the key file, and set the Cloud project id. If that field is empty, the key's <code class="font-mono text-xs bg-neutral-100 px-1 rounded">project_id</code> is used. The service account must be registered for Earth Engine, and the Earth Engine API must be enabled on its project. Google sign-in is not required for this option.</p>
-          <p class="mt-2">For a public hostname, change <code class="font-mono text-xs bg-neutral-100 px-1 rounded">GEE_OAUTH_REDIRECT_URI</code> to <code class="font-mono text-xs bg-neutral-100 px-1 rounded">https://your-host/auth/gee/callback</code>, add that URI on the OAuth client, and set <code class="font-mono text-xs bg-neutral-100 px-1 rounded">CSRF_TRUSTED_ORIGINS</code> to <code class="font-mono text-xs bg-neutral-100 px-1 rounded">https://your-host</code>. Set <code class="font-mono text-xs bg-neutral-100 px-1 rounded">BEHIND_PROXY=1</code> when a proxy terminates TLS.</p>
+          <p class="mt-2">With the foregoing in place, <strong>Settings</strong> is opened in the application, <strong>Google account</strong> is selected, the Cloud project id registered for Earth Engine is entered, and <strong>Connect</strong> is clicked.</p>
+          <p class="mt-2">Where a service account is preferred instead, <strong>Service account</strong> is selected, the JSON key is pasted or the key file is chosen, and the Cloud project id is set. In the event that the said field is left blank, the <code class="font-mono text-xs bg-ink text-paper px-1 rounded">project_id</code> carried inside the key is the one utilized. The service account must already be registered for Earth Engine, and the Earth Engine API must be enabled on its corresponding project. Google sign-in is not required under this option.</p>
+          <p class="mt-2">For a hostname that is publicly reachable, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_REDIRECT_URI</code> is set to <code class="font-mono text-xs bg-ink text-paper px-1 rounded">https://your-host/auth/gee/callback</code>, that URI is registered on the OAuth client, and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">CSRF_TRUSTED_ORIGINS</code> is set to <code class="font-mono text-xs bg-ink text-paper px-1 rounded">https://your-host</code>. <code class="font-mono text-xs bg-ink text-paper px-1 rounded">BEHIND_PROXY=1</code> is set in the case where a reverse proxy is the component terminating TLS.</p>
         </section>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Ask for an index or a composite</h3>
-          <p>Try: <code class="font-mono text-xs bg-neutral-100 px-1 rounded">NDVI of Barangay San Antonio, Makati</code></p>
-          <p class="mt-2">Indices are NDVI, EVI, SAVI, and NDMI. Composites are true color, false color, agriculture, and geology. The assistant looks up the place and draws the boundary on the canvas. If several places match, it asks which one. If you did not give a date, it asks for one. Reply with a day such as <code class="font-mono text-xs bg-neutral-100 px-1 rounded">2024-03-15</code>. It then requests imagery around that day. An index reports the mean and adds a colored raster. A composite adds the color image.</p>
-          <p class="mt-2">A barangay uses Sentinel-2 at 10 m. A municipality uses Landsat 8/9 at 30 m. A province or region uses MODIS at 500 m.</p>
+          <p>A request may be phrased in the following manner: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">NDVI of Barangay San Antonio, Makati</code></p>
+          <p class="mt-2">The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance <code class="font-mono text-xs bg-ink text-paper px-1 rounded">2024-03-15</code>, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.</p>
+          <p class="mt-2">At barangay level the source is Sentinel-2 at 10 m. At municipality level the source is Landsat 8/9 at 30 m. At province or region level the source is MODIS at 500 m.</p>
         </section>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Boundary files</h3>
-          <p>Put GeoParquet files in <code class="font-mono text-xs bg-neutral-100 px-1 rounded">data/boundaries/</code> or <code class="font-mono text-xs bg-neutral-100 px-1 rounded">resources/ph_bounds/</code>. Both directories are mounted into the container. <code class="font-mono text-xs bg-neutral-100 px-1 rounded">data/boundaries/</code> is checked first. Change <code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/gis_tools/schema.py</code> if a new extract uses different columns.</p>
-          <p class="mt-2">The app still starts when the folder is empty. Lookup then says that no boundary file is loaded.</p>
-          <p class="mt-2">openchatgis reads these on first use. Restart is not required. The loader notices new or replaced <code class="font-mono text-xs bg-neutral-100 px-1 rounded">.parquet</code> files.</p>
-          <p class="mt-2">Looked-in directories, first match wins:</p>
+          <p>GeoParquet files are placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code> or in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">resources/ph_bounds/</code>. Both directories are mounted into the container, and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code> is the one inspected first. Where none of the recognized files are already present, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">init.sh</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">docker compose up</code> download the boundary archive and extract it into <code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code>, or into <code class="font-mono text-xs bg-ink text-paper px-1 rounded">BOUNDARY_DIR</code> when that variable is set. Where a new extract carries column names other than those already known, the mapping for the same is adjusted in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/schema.py</code>.</p>
+          <p class="mt-2">The application will still start in the event that the folder contains no files. Lookup will then report that no boundary file has been loaded.</p>
+          <p class="mt-2">The files are read on first use, so a restart is not required for a file that has just been added. The loader detects a <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.parquet</code> file that is new or that has been replaced.</p>
+          <p class="mt-2">The directories below are tried in the order listed, and the first one that matches is the one utilized:</p>
           <ol class="list-decimal pl-5 mt-1 space-y-1">
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">BOUNDARY_DIR</code>, if you set it</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">data/boundaries/</code></li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">resources/ph_bounds/</code> (the files already in this repo)</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">BOUNDARY_DIR</code>, if you set it</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code></li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">resources/ph_bounds/</code> (the files already in this repo)</li>
           </ol>
           <p class="mt-2 font-semibold">Per-level files</p>
           <div class="overflow-auto mt-1">
-            <table class="w-full text-xs border border-neutral-300">
-              <thead class="bg-neutral-100">
+            <table class="w-full text-xs border border-line">
+              <thead class="bg-ink">
                 <tr>
-                  <th class="text-left font-semibold px-2 py-1 border-b border-neutral-300">Level</th>
-                  <th class="text-left font-semibold px-2 py-1 border-b border-neutral-300">Names</th>
+                  <th class="text-left font-semibold px-2 py-1 border-b border-line">Level</th>
+                  <th class="text-left font-semibold px-2 py-1 border-b border-line">Names</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td class="px-2 py-1 border-b border-neutral-200 align-top">region</td>
-                  <td class="px-2 py-1 border-b border-neutral-200 font-mono">regions.parquet, reg_bound.parquet</td>
+                  <td class="px-2 py-1 border-b border-line align-top">region</td>
+                  <td class="px-2 py-1 border-b border-line font-mono">regions.parquet, reg_bound.parquet, reg_boundary.parquet</td>
                 </tr>
                 <tr>
-                  <td class="px-2 py-1 border-b border-neutral-200 align-top">province</td>
-                  <td class="px-2 py-1 border-b border-neutral-200 font-mono">provinces.parquet, prov_bound.parquet</td>
+                  <td class="px-2 py-1 border-b border-line align-top">province</td>
+                  <td class="px-2 py-1 border-b border-line font-mono">provinces.parquet, prov_bound.parquet, prov_boundary.parquet</td>
                 </tr>
                 <tr>
-                  <td class="px-2 py-1 border-b border-neutral-200 align-top">municipality</td>
-                  <td class="px-2 py-1 border-b border-neutral-200 font-mono">municipalities.parquet, muni_bound.parquet, cities.parquet</td>
+                  <td class="px-2 py-1 border-b border-line align-top">municipality</td>
+                  <td class="px-2 py-1 border-b border-line font-mono">municipalities.parquet, muni_bound.parquet, cities.parquet, mun_boundary.parquet</td>
                 </tr>
                 <tr>
                   <td class="px-2 py-1 align-top">barangay</td>
-                  <td class="px-2 py-1 font-mono">barangays.parquet, brgy_bound.parquet</td>
+                  <td class="px-2 py-1 font-mono">barangays.parquet, brgy_bound.parquet, brgy_boundary.parquet</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p class="mt-2">Or one combined <code class="font-mono text-xs bg-neutral-100 px-1 rounded">philippines.parquet</code> with a <code class="font-mono text-xs bg-neutral-100 px-1 rounded">level</code> column. Per-level files win when both exist.</p>
+          <p class="mt-2">A single combined <code class="font-mono text-xs bg-ink text-paper px-1 rounded">philippines.parquet</code> carrying a <code class="font-mono text-xs bg-ink text-paper px-1 rounded">level</code> column may also be used. Where the per-level files and the combined file are both present, the per-level files take precedence.</p>
           <p class="mt-2 font-semibold">Columns</p>
-          <p class="mt-1">Generic files use <code class="font-mono text-xs bg-neutral-100 px-1 rounded">name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">code</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">parent_name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">parent_code</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">level</code>, and a GeoParquet <code class="font-mono text-xs bg-neutral-100 px-1 rounded">geometry</code> column.</p>
-          <p class="mt-2">The Philippines extract in <code class="font-mono text-xs bg-neutral-100 px-1 rounded">resources/ph_bounds</code> uses:</p>
+          <p class="mt-1">A generic file is expected to carry <code class="font-mono text-xs bg-ink text-paper px-1 rounded">name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">code</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">parent_name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">parent_code</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">level</code>, and a GeoParquet <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code> column.</p>
+          <p class="mt-2">The Philippine extract under <code class="font-mono text-xs bg-ink text-paper px-1 rounded">resources/ph_bounds</code> uses the columns listed below:</p>
           <ul class="list-disc pl-5 mt-1 space-y-1">
-            <li>region: <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">geometry</code></li>
-            <li>province: <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">geometry</code></li>
-            <li>municipality: <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Mun_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">geometry</code></li>
-            <li>barangay: <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Brgy_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Mun_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">id_</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-neutral-100 px-1 rounded">geometry</code></li>
+            <li>region: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
+            <li>province: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
+            <li>municipality: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Mun_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
+            <li>barangay: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Brgy_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Mun_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">id_</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
           </ul>
-          <p class="mt-2"><code class="font-mono text-xs bg-neutral-100 px-1 rounded">geometry_bbox</code> is used when present so the index does not have to read every polygon.</p>
-          <p class="mt-2">To point the loader at different column names, edit <code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/gis_tools/schema.py</code>.</p>
+          <p class="mt-2"><code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry_bbox</code>, when the column is present, is what the spatial index reads, so that it does not have to open every polygon.</p>
+          <p class="mt-2">In order to direct the loader at a different set of column names, the change is made in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/schema.py</code>.</p>
         </section>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Where the code lives</h3>
           <ul class="list-disc pl-5 space-y-1">
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/static/js/</code> — page, chat, map, settings</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/chat/agent.py</code> — the tool loop</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/llm/providers.py</code> — OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/gis_tools/</code> — boundary lookup, grouped index and composite tools, plus the registry</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/gee/</code> — Google login and Earth Engine credentials</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">GET /api/tools</code> and <code class="font-mono text-xs bg-neutral-100 px-1 rounded">POST /api/tools/&lt;name&gt;</code> — the same tools over HTTP</li>
-            <li><code class="font-mono text-xs bg-neutral-100 px-1 rounded">/mcp</code> — the same tools over MCP</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/js/</code> — the page, the chat, the map, and settings</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/chat/agent.py</code> — the tool-calling loop</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/llm/providers.py</code> — OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/</code> — boundary lookup, the grouped index and composite tools, and the registry</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gee/</code> — Google sign-in and Earth Engine credentials</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">GET /api/tools</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">POST /api/tools/&lt;name&gt;</code> — the same tools exposed over HTTP</li>
+            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">/mcp</code> — the same tools exposed over MCP</li>
           </ul>
-          <p class="mt-2">Add a tool by writing a file in <code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/gis_tools/</code>, registering a <code class="font-mono text-xs bg-neutral-100 px-1 rounded">ToolSpec</code>, and importing that module from <code class="font-mono text-xs bg-neutral-100 px-1 rounded">registry.ensure</code>.</p>
+          <p class="mt-2">A tool is added by writing a module under <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/</code>, registering a <code class="font-mono text-xs bg-ink text-paper px-1 rounded">ToolSpec</code> for it, and importing that module from <code class="font-mono text-xs bg-ink text-paper px-1 rounded">registry.ensure</code>.</p>
         </section>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Notes</h3>
-          <p>Tailwind and Leaflet load from CDNs, so the browser needs a network connection for the UI, for the OpenStreetMap basemap, and for Earth Engine tiles. LLM keys are not in <code class="font-mono text-xs bg-neutral-100 px-1 rounded">.env</code>.</p>
-          <p class="mt-2">Extra static files (fonts, icons, local copies of Leaflet) can go in <code class="font-mono text-xs bg-neutral-100 px-1 rounded">backend/static/vendor/</code>. The page currently loads Tailwind and Leaflet from their CDNs.</p>
+          <p>Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. LLM keys are not kept in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code>.</p>
+          <p class="mt-2">Further static files, among them fonts, icons, and a local copy of Leaflet, may be placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/vendor/</code>. As it stands, the page loads Tailwind and Leaflet from their respective CDNs.</p>
         </section>
       </div>
     </div>
   </div>
   <div class="h-screen flex flex-col">
-    <header class="relative z-[1100] h-11 shrink-0 flex items-center gap-2 px-3 bg-white border-b border-neutral-300">
-      <button type="button" id="menu-btn" class="inline-flex flex-col justify-center gap-1 w-9 h-8 px-2 bg-white border border-neutral-300 rounded cursor-pointer" aria-label="Settings" aria-expanded="false" aria-controls="settings-drawer">
-        <span class="block h-0.5 bg-neutral-900"></span>
-        <span class="block h-0.5 bg-neutral-900"></span>
-        <span class="block h-0.5 bg-neutral-900"></span>
+    <header class="relative z-[1100] h-11 shrink-0 flex items-center gap-2 px-3 bg-panel border-b border-line">
+      <button type="button" id="menu-btn" class="inline-flex flex-col justify-center gap-1 w-9 h-8 px-2 bg-raised border border-line rounded cursor-pointer" aria-label="Settings" aria-expanded="false" aria-controls="settings-drawer">
+        <span class="block h-0.5 w-full bg-paper"></span>
+        <span class="block h-0.5 w-full bg-paper"></span>
+        <span class="block h-0.5 w-full bg-paper"></span>
       </button>
-      <span class="font-title text-xl font-bold leading-none">openchatgis</span>
-      <span id="setup-status" class="ml-auto text-neutral-500">No key · EE off</span>
-      <button type="button" id="about-btn" class="shrink-0 px-2 py-0.5 text-xs bg-white border border-neutral-300 rounded cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
+      <span class="font-title text-xl font-bold leading-none text-brass">openchatgis</span>
+      <span id="setup-status" class="ml-auto text-muted text-xs whitespace-nowrap px-2 py-0.5 border border-line rounded-full bg-ink">No key · EE off</span>
+      <button type="button" id="about-btn" class="shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
     </header>
-    <div id="settings-backdrop" class="hidden fixed inset-0 z-[1150] bg-black/40"></div>
-    <aside id="settings-drawer" class="fixed z-[1200] top-0 left-0 h-full w-[min(20rem,92vw)] bg-white border-r border-neutral-300 -translate-x-full transition-transform duration-200 flex flex-col" aria-hidden="true" aria-label="Settings">
-      <div class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-neutral-300">
-        <strong>Settings</strong>
-        <button type="button" id="settings-close" class="px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer">Close</button>
+    <div id="settings-backdrop" class="hidden fixed inset-0 z-[1150] bg-black/60"></div>
+    <aside id="settings-drawer" class="fixed z-[1200] top-0 left-0 h-full w-[min(20rem,92vw)] bg-panel border-r border-line -translate-x-full transition-transform duration-200 flex flex-col" aria-hidden="true" aria-label="Settings">
+      <div class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-line">
+        <strong class="font-title text-lg leading-none text-brass">Settings</strong>
+        <button type="button" id="settings-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
       <div class="overflow-auto">
-        <section class="p-3 border-b border-neutral-200">
+        <section class="p-3 border-b border-line">
           <h2 class="text-sm font-semibold mb-2">Model</h2>
           <label class="block mb-3">Provider
-            <select id="provider" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded"></select>
+            <select id="provider" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded"></select>
           </label>
           <label class="block mb-3">Model
-            <select id="model-select" class="hidden block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded"></select>
-            <input id="model" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded" placeholder="model">
+            <select id="model-select" class="hidden block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded"></select>
+            <input id="model" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded" placeholder="model">
           </label>
           <label id="base-url-field" class="hidden block mb-3">Base URL
-            <input id="base-url" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded" placeholder="https://api.example/v1">
+            <input id="base-url" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded" placeholder="https://api.example/v1">
           </label>
         </section>
-        <section class="p-3 border-b border-neutral-200">
+        <section class="p-3 border-b border-line">
           <h2 class="text-sm font-semibold mb-2">API key</h2>
           <label class="block mb-2">Key
-            <input id="api-key" type="password" autocomplete="off" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded">
+            <input id="api-key" type="password" autocomplete="off" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
           </label>
-          <p class="text-neutral-500 mb-2">Saved in this browser only. It is sent with the chat request and not stored on the server.</p>
+          <p class="text-muted mb-2">Saved in this browser only. It is sent with the chat request and not stored on the server.</p>
           <div class="flex gap-2">
-            <button type="button" id="key-save" class="px-2 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer">Save</button>
-            <button type="button" id="key-clear" class="px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer">Clear</button>
+            <button type="button" id="key-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer">Save</button>
+            <button type="button" id="key-clear" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Clear</button>
           </div>
         </section>
-        <section class="p-3 border-b border-neutral-200">
+        <section class="p-3 border-b border-line">
           <h2 class="text-sm font-semibold mb-2">Earth Engine</h2>
           <p id="gee-status" class="mb-2">Not connected</p>
           <div class="flex flex-wrap gap-4 mb-3">
@@ -214,72 +224,71 @@ docker compose up --build</pre>
             </label>
           </div>
           <label class="block mb-3">Cloud project id
-            <input id="gee-project" autocomplete="off" placeholder="my-ee-project" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded">
+            <input id="gee-project" autocomplete="off" placeholder="my-ee-project" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
           </label>
           <div id="gee-google-panel">
-            <p class="text-neutral-500 mb-2">Sign in with the Google account that has Earth Engine access. The refresh token stays in this browser.</p>
-            <p id="gee-message" class="hidden text-red-900 mb-2"></p>
+            <p class="text-muted mb-2">Sign in with the Google account that has Earth Engine access. The refresh token stays in this browser.</p>
+            <p id="gee-message" class="hidden text-clay mb-2"></p>
             <div class="flex gap-2">
-              <button type="button" id="gee-connect" class="px-2 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer">Connect</button>
-              <button type="button" id="gee-disconnect" class="px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer">Disconnect</button>
+              <button type="button" id="gee-connect" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer">Connect</button>
+              <button type="button" id="gee-disconnect" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Disconnect</button>
             </div>
           </div>
           <div id="gee-service-panel" class="hidden">
-            <p class="text-neutral-500 mb-2">Paste the JSON key, or choose the key file. It stays in this browser, is sent with the chat request, and is not stored on the server. The service account must be registered for Earth Engine. If the project field above is empty, the key's project_id is used.</p>
+            <p class="text-muted mb-2">Paste the JSON key, or choose the key file. It stays in this browser, is sent with the chat request, and is not stored on the server. The service account must be registered for Earth Engine. If the project field above is empty, the key's project_id is used.</p>
             <p id="gee-sa-status" class="mb-2"></p>
             <label class="block mb-3">JSON key
-              <textarea id="gee-sa-json" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste the service account JSON" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded font-mono text-xs"></textarea>
+              <textarea id="gee-sa-json" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste the service account JSON" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded font-mono text-xs"></textarea>
             </label>
             <label class="block mb-2">Key file
-              <input id="gee-sa-file" type="file" accept="application/json,.json" class="block w-full mt-1 text-sm">
+              <input id="gee-sa-file" type="file" accept="application/json,.json" class="block w-full mt-1 text-sm text-muted file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer">
             </label>
-            <p id="gee-sa-message" class="hidden text-red-900 mb-2"></p>
+            <p id="gee-sa-message" class="hidden text-clay mb-2"></p>
             <div class="flex gap-2">
-              <button type="button" id="gee-sa-save" class="px-2 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer">Save key</button>
-              <button type="button" id="gee-sa-clear" class="px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer">Clear key</button>
+              <button type="button" id="gee-sa-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer">Save key</button>
+              <button type="button" id="gee-sa-clear" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Clear key</button>
             </div>
           </div>
         </section>
       </div>
     </aside>
-    <section id="canvas-pane" class="relative flex flex-col flex-1 min-h-[180px] bg-white border-b border-neutral-300">
-      <div class="px-3 py-1 border-b border-neutral-300 shrink-0">Canvas</div>
+    <section id="canvas-pane" class="relative flex flex-col flex-1 min-h-[180px] bg-ink">
       <div class="relative flex-1 min-h-0 overflow-hidden">
-        <div id="map" class="absolute inset-0 z-0 bg-neutral-300"></div>
-        <div id="legend" class="hidden absolute z-30 left-2 bottom-2 w-36 bg-white border border-neutral-300 rounded p-1.5 text-xs"></div>
-        <div id="imagery-meta" class="hidden absolute z-30 right-2 top-2 w-60 max-w-[70%] max-h-[calc(100%-1rem)] overflow-auto bg-white border border-neutral-300 rounded p-2 text-xs"></div>
+        <div id="map" class="absolute inset-0 z-0 bg-ink"></div>
+        <div id="legend" class="hidden absolute z-30 left-2 bottom-2 w-36 bg-panel text-paper border border-line rounded p-2 text-xs"></div>
+        <div id="imagery-meta" class="hidden absolute z-30 right-2 top-2 w-60 max-w-[70%] max-h-[calc(100%-1rem)] overflow-auto bg-panel text-paper border border-line rounded p-2 text-xs"></div>
       </div>
     </section>
-    <div id="chat-pane" class="flex h-[clamp(220px,36vh,380px)] shrink-0 bg-white">
-      <aside class="w-48 shrink-0 flex flex-col border-r border-neutral-300">
-        <div class="p-2 border-b border-neutral-300">
-          <button type="button" id="new-chat" class="w-full px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer disabled:opacity-50">New session</button>
+    <div id="chat-pane" class="flex h-[clamp(220px,36vh,380px)] shrink-0 bg-panel border-t border-line">
+      <aside class="w-48 shrink-0 flex flex-col border-r border-line bg-ink">
+        <div class="p-2 border-b border-line">
+          <button type="button" id="new-chat" class="w-full px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer disabled:opacity-50">New session</button>
           <label id="session-model-field" class="hidden block mt-2">Model
-            <select id="session-model" aria-label="Model for this chat" class="block w-full mt-1 px-2 py-1 bg-white border border-neutral-300 rounded"></select>
+            <select id="session-model" aria-label="Model for this chat" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded"></select>
           </label>
         </div>
         <div id="chat-list" class="flex-1 overflow-auto"></div>
       </aside>
       <main class="flex-1 flex flex-col min-w-0 min-h-0">
         <div id="transcript" class="flex-1 overflow-auto p-3 min-h-0"></div>
-        <form id="composer" class="flex gap-2 p-2 border-t border-neutral-300 shrink-0">
-          <textarea id="input" rows="2" class="flex-1 p-2 bg-white border border-neutral-300 rounded" placeholder="Ask for a boundary, an index, or a composite"></textarea>
-          <button type="submit" id="send" class="px-3 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer disabled:opacity-50">Send</button>
+        <form id="composer" class="flex gap-2 p-2 border-t border-line shrink-0">
+          <textarea id="input" rows="2" class="flex-1 p-2 bg-ink text-paper border border-line rounded resize-none placeholder:text-muted" placeholder="Ask for a boundary, an index, or a composite"></textarea>
+          <button type="submit" id="send" class="self-end px-3 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50">Send</button>
         </form>
       </main>
     </div>
   </div>
-  <div id="metadata-dialog" class="hidden fixed inset-0 z-[1500] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="metadata-title" aria-hidden="true">
-    <div class="w-full max-w-lg max-h-[min(85vh,36rem)] flex flex-col bg-white border border-neutral-300 rounded">
-      <div class="h-11 shrink-0 flex items-center justify-between gap-3 px-3 border-b border-neutral-300">
-        <h2 id="metadata-title" class="font-title text-xl font-bold leading-none">Image metadata</h2>
-        <button type="button" id="metadata-close" class="px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer">Close</button>
+  <div id="metadata-dialog" class="hidden fixed inset-0 z-[1500] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="metadata-title" aria-hidden="true">
+    <div class="w-full max-w-lg max-h-[min(85vh,36rem)] flex flex-col bg-panel border border-line rounded">
+      <div class="h-11 shrink-0 flex items-center justify-between gap-3 px-3 border-b border-line">
+        <h2 id="metadata-title" class="font-title text-xl font-bold leading-none text-brass">Image metadata</h2>
+        <button type="button" id="metadata-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
-      <pre id="metadata-json" class="min-h-0 flex-1 overflow-auto m-3 p-3 bg-neutral-100 border border-neutral-200 rounded text-xs font-mono leading-relaxed"></pre>
+      <pre id="metadata-json" class="min-h-0 flex-1 overflow-auto m-3 p-3 bg-ink border border-line rounded text-xs font-mono leading-relaxed text-paper"></pre>
     </div>
   </div>
-  <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-neutral-900 text-white text-sm rounded" role="status" aria-live="polite"></div>
-  <div class="hidden translate-x-0 rounded-none truncate bg-neutral-200 bg-neutral-100 max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3"></div>
-  <script type="module" src="/static/js/app.js?v=10"></script>
+  <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
+  <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
+  <script type="module" src="/static/js/app.js?v=13"></script>
 </body>
 </html>

@@ -72,7 +72,7 @@ def _run(args, _ctx):
                 "type": "geojson",
                 "geojson": {"type": "FeatureCollection", "features": features},
                 "fit": True,
-                "style": {"color": "#222222", "weight": 2, "fill": False},
+                "style": {"color": "#eceae4", "weight": 2, "fill": False},
             }
         )
     header = f"resolve_boundary returned {len(matches)} match(es) for '{args.query}'."

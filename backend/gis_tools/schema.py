@@ -23,10 +23,15 @@ LEVEL_ALIASES = {
 
 # First existing name in a boundary directory wins.
 FILE_CANDIDATES = {
-    "region": ("regions.parquet", "reg_bound.parquet"),
-    "province": ("provinces.parquet", "prov_bound.parquet"),
-    "municipality": ("municipalities.parquet", "muni_bound.parquet", "cities.parquet"),
-    "barangay": ("barangays.parquet", "brgy_bound.parquet"),
+    "region": ("regions.parquet", "reg_bound.parquet", "reg_boundary.parquet"),
+    "province": ("provinces.parquet", "prov_bound.parquet", "prov_boundary.parquet"),
+    "municipality": (
+        "municipalities.parquet",
+        "muni_bound.parquet",
+        "cities.parquet",
+        "mun_boundary.parquet",
+    ),
+    "barangay": ("barangays.parquet", "brgy_bound.parquet", "brgy_boundary.parquet"),
 }
 
 COMBINED_FILENAME = "philippines.parquet"

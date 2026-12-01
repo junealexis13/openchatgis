@@ -15,10 +15,12 @@ Any of these names:
 
 | Level | Names |
 | --- | --- |
-| region | `regions.parquet`, `reg_bound.parquet` |
-| province | `provinces.parquet`, `prov_bound.parquet` |
-| municipality | `municipalities.parquet`, `muni_bound.parquet`, `cities.parquet` |
-| barangay | `barangays.parquet`, `brgy_bound.parquet` |
+| region | `regions.parquet`, `reg_bound.parquet`, `reg_boundary.parquet` |
+| province | `provinces.parquet`, `prov_bound.parquet`, `prov_boundary.parquet` |
+| municipality | `municipalities.parquet`, `muni_bound.parquet`, `cities.parquet`, `mun_boundary.parquet` |
+| barangay | `barangays.parquet`, `brgy_bound.parquet`, `brgy_boundary.parquet` |
+
+`init.sh` and `docker compose up` download `reg_boundary.parquet`, `prov_boundary.parquet`, `mun_boundary.parquet`, and `brgy_boundary.parquet` into this folder when no recognized boundary file is already present. Set `BOUNDARY_ARCHIVE_URL` to use a different zip.
 
 Or one combined `philippines.parquet` with a `level` column. Per-level files win when both exist.
 

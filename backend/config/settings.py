@@ -66,7 +66,7 @@ SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
-# same-origin drops the Referer on tile.openstreetmap.org, and those tiles then 403.
+# same-origin drops the Referer on the basemap host, and those tiles then 403.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # same-origin severs window.opener as soon as the Earth Engine popup reaches Google.
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"

@@ -150,7 +150,7 @@ export function initChat({ settings, map }) {
 
   function showPending(text) {
     const node = document.createElement("div");
-    node.className = "text-neutral-500 text-sm mb-2";
+    node.className = "text-muted text-sm mb-2";
     node.textContent = text;
     transcript.appendChild(node);
     return {
@@ -197,10 +197,11 @@ export function initChat({ settings, map }) {
     for (const chat of chats) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "block w-full text-left border-b border-neutral-200 rounded-none bg-white px-2 py-2 truncate cursor-pointer";
+      button.className = chat.id === activeId
+        ? "block w-full text-left border-b border-line border-l-2 border-l-brass bg-raised px-2 py-2 truncate cursor-pointer text-paper"
+        : "block w-full text-left border-b border-line border-l-2 border-l-transparent bg-transparent px-2 py-2 truncate cursor-pointer text-paper";
       button.textContent = chat.title || "New session";
       if (chat.model) button.title = chat.model;
-      if (chat.id === activeId) button.classList.add("bg-neutral-200");
       button.addEventListener("click", () => {
         if (running || chat.id === activeId) return;
         activeId = chat.id;
@@ -219,7 +220,7 @@ export function initChat({ settings, map }) {
     const chat = active();
     if (!chat || chat.messages.length === 0) {
       const hint = document.createElement("div");
-      hint.className = "text-neutral-500 text-sm";
+      hint.className = "text-muted text-sm";
       hint.textContent = "Ask for a boundary, an index, or a composite. Example: NDVI of Barangay San Antonio, Makati.";
       transcript.appendChild(hint);
       return;
@@ -244,12 +245,12 @@ export function initChat({ settings, map }) {
   function renderText(message) {
     const node = document.createElement("div");
     node.className = message.role === "user"
-      ? "bg-neutral-100 border border-neutral-200 rounded px-2 py-2 mb-2 ml-auto max-w-[85%] whitespace-pre-wrap"
+      ? "bg-raised border border-line rounded px-2 py-2 mb-2 ml-auto max-w-[85%] whitespace-pre-wrap text-paper"
       : message.role === "assistant"
-        ? "mb-2 whitespace-pre-wrap"
+        ? "mb-2 whitespace-pre-wrap text-paper"
         : message.role === "error"
-          ? "text-red-900 text-sm mb-2"
-          : "text-neutral-500 text-sm mb-2";
+          ? "text-clay text-sm mb-2"
+          : "text-muted text-sm mb-2";
     node.textContent = message.content || "";
     return node;
   }
@@ -261,7 +262,7 @@ export function initChat({ settings, map }) {
       : "choice";
     const closed = message.answered != null;
     const node = document.createElement("div");
-    node.className = "mb-2 p-2 border border-neutral-300 rounded bg-white max-w-[85%]";
+    node.className = "mb-2 p-2 border border-line rounded bg-raised text-paper max-w-[85%]";
     const label = document.createElement("div");
     label.className = "mb-2 text-sm";
     label.textContent = String(prompt.label || "Choose").slice(0, 180);
@@ -277,7 +278,7 @@ export function initChat({ settings, map }) {
         if (prompt.min != null) field.min = String(prompt.min);
         if (prompt.max != null) field.max = String(prompt.max);
       }
-      field.className = "border border-neutral-300 rounded px-2 py-1 bg-white";
+      field.className = "border border-line rounded px-2 py-1 bg-ink text-paper";
       field.disabled = closed;
       if (!closed && typeof message.draft === "string") field.value = message.draft;
       field.addEventListener("input", () => {
@@ -291,7 +292,7 @@ export function initChat({ settings, map }) {
       }
       const use = document.createElement("button");
       use.type = "button";
-      use.className = "px-2 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer disabled:opacity-50";
+      use.className = "px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50";
       use.textContent = kind === "date" ? "Use this date" : "Use this value";
       use.disabled = closed;
       use.addEventListener("click", () => {
@@ -320,10 +321,11 @@ export function initChat({ settings, map }) {
       if (!labelText || !value) continue;
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "text-left px-2 py-1 bg-white border border-neutral-300 rounded cursor-pointer disabled:opacity-50";
+      button.className = message.answered === value
+        ? "text-left px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50"
+        : "text-left px-2 py-1 bg-ink text-paper border border-line rounded cursor-pointer disabled:opacity-50";
       button.textContent = labelText;
       button.disabled = closed;
-      if (message.answered === value) button.classList.add("bg-neutral-900", "text-white", "border-neutral-900");
       button.addEventListener("click", () => choose(message, value));
       options.appendChild(button);
     }

@@ -45,7 +45,7 @@ A barangay uses Sentinel-2 at 10 m. A municipality uses Landsat 8/9 at 30 m. A p
 
 ## Boundary files
 
-Put GeoParquet files in `data/boundaries/` or `resources/ph_bounds/`. Both directories are mounted into the container. `data/boundaries/` is checked first. Column names and file names are documented in [data/boundaries/README.md](data/boundaries/README.md). Change `backend/gis_tools/schema.py` if a new extract uses different columns.
+Put GeoParquet files in `data/boundaries/` or `resources/ph_bounds/`. Both directories are mounted into the container. `data/boundaries/` is checked first. If no recognized boundary file is already there, `init.sh` and `docker compose up` download the archive and extract it into `data/boundaries/`. Column names and file names are documented in [data/boundaries/README.md](data/boundaries/README.md). Change `backend/gis_tools/schema.py` if a new extract uses different columns.
 
 The app still starts when the folder is empty. Lookup then says that no boundary file is loaded.
 

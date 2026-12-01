@@ -16,9 +16,12 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 COPY backend /app/backend
 COPY data /app/data
+COPY scripts /app/scripts
+RUN chmod +x /app/scripts/docker-entrypoint.sh
 
 WORKDIR /app/backend
 RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000
+ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
 CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "120"]

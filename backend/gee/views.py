@@ -193,10 +193,12 @@ def _page(title, message, refresh_token="", error=None, nonce="", popup=False):
   <meta charset="utf-8">
   <title>{_esc(title)}</title>
 </head>
-<body style="font-family: system-ui, sans-serif; background:#f4f4f4; color:#111; margin:24px;">
-  <p style="font-weight:700; margin:0 0 8px;">{_esc(title)}</p>
-  <p style="margin:0;">{_esc(message)}</p>
-  <p id="stay" hidden style="margin-top:12px;">This window stayed open. Close it and continue in the original openchatgis tab.</p>
+<body style="font-family: Georgia, serif; background:#141311; color:#eceae4; margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;">
+  <div style="max-width:28rem;">
+  <p style="font-weight:700; font-size:1.5rem; margin:0 0 8px; color:#c4a574;">{_esc(title)}</p>
+  <p style="margin:0; font-family: ui-sans-serif, system-ui, sans-serif; line-height:1.5;">{_esc(message)}</p>
+  <p id="stay" hidden style="margin-top:12px; font-family: ui-sans-serif, system-ui, sans-serif; color:#9a958c;">This window stayed open. Close it and continue in the original openchatgis tab.</p>
+  </div>
   <script>
     const payload = {payload};
     const isPopup = {popup_flag} || window.name === "openchatgis-gee";

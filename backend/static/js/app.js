@@ -1,6 +1,6 @@
 import { getProviders } from "./api.js?v=6";
-import { initChat } from "./chat.js?v=6";
-import { initMap } from "./map.js?v=10";
+import { initChat } from "./chat.js?v=7";
+import { initMap } from "./map.js?v=13";
 import { initSettings } from "./settings.js?v=8";
 
 initWelcome();

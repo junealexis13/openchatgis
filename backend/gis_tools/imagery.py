@@ -121,7 +121,7 @@ def outline_layer(feature):
         "type": "geojson",
         "geojson": feature,
         "fit": True,
-        "style": {"color": "#222222", "weight": 2, "fill": False},
+        "style": {"color": "#eceae4", "weight": 2, "fill": False},
     }
 
 

@@ -1,12 +1,15 @@
 const HOME = [12.3, 122];
-const HOME_ZOOM = 6;
+const HOME_ZOOM = 5;
 
 export function initMap(element, legendEl) {
   const map = L.map(element, { zoomControl: true }).setView(HOME, HOME_ZOOM);
+  const basemap = map.createPane("basemap");
+  basemap.style.zIndex = "100";
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     referrerPolicy: "strict-origin-when-cross-origin",
     maxZoom: 19,
+    pane: "basemap",
   }).addTo(map);
 
   const overlays = [];
@@ -27,7 +30,7 @@ export function initMap(element, legendEl) {
     if (!layer || !layer.type) return;
     if (layer.type === "geojson" && layer.geojson) {
       const group = L.geoJSON(layer.geojson, {
-        style: layer.style || { color: "#222", weight: 2, fill: false },
+        style: layer.style || { color: "#eceae4", weight: 2, fill: false },
         onEachFeature(feature, leafletLayer) {
           const name = feature?.properties?.name;
           if (name) leafletLayer.bindPopup(String(name));
@@ -106,7 +109,7 @@ function showMetadata(metadata) {
     const row = document.createElement("div");
     row.className = "mb-1";
     const name = document.createElement("div");
-    name.className = "text-neutral-500";
+    name.className = "text-muted";
     name.textContent = label;
     const text = document.createElement("div");
     text.className = label === "Asset" ? "font-mono break-all line-clamp-3" : "break-words";
@@ -117,7 +120,7 @@ function showMetadata(metadata) {
   }
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "mt-1 w-full px-2 py-1 bg-neutral-900 text-white border border-neutral-900 rounded cursor-pointer";
+  button.className = "mt-1 w-full px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer";
   button.textContent = "Complete metadata";
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-controls", "metadata-dialog");

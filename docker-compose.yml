@@ -14,6 +14,9 @@ services:
       BEHIND_PROXY: ${BEHIND_PROXY:-0}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}
       BOUNDARY_DIR: ${BOUNDARY_DIR:-}
+      BOUNDARY_ARCHIVE_URL: ${BOUNDARY_ARCHIVE_URL:-}
+    entrypoint: ["/app/scripts/docker-entrypoint.sh"]
+    command: ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "120"]
     volumes:
       - ./data:/app/data
       - ./resources:/app/resources
