@@ -139,6 +139,7 @@ def _run(args, ctx):
                 prepared["geom"],
                 prepared["sensor"]["scale"],
                 spec["band"],
+                crs=prepared.get("crs"),
             ),
         }
 

@@ -189,13 +189,19 @@ def map_url(image, vis=None):
     return map_id["tile_fetcher"].url_format
 
 
-def mean_of(ee, image, geom, scale, band):
+def mean_of(ee, image, geom, scale, band, crs=None):
+    # crs is set for MODIS. geom is already in that projection; asking
+    # reduceRegion to build it from EPSG:4326 hits the same intersection error.
+    kwargs = {}
+    if crs is not None:
+        kwargs["crs"] = crs
     stats = image.reduceRegion(
         reducer=ee.Reducer.mean(),
         geometry=geom,
         scale=scale,
         maxPixels=int(1e13),
         bestEffort=True,
+        **kwargs,
     ).getInfo() or {}
     return stats.get(band)
 
@@ -241,12 +247,15 @@ def _median(ee, geometry, day, window, cloud, level):
     geom = ee.Geometry(geometry)
     start = (day - timedelta(days=window)).isoformat()
     end = (day + timedelta(days=window + 1)).isoformat()
+    crs = None
+    clip_geom = geom
     if sensor["id"] == "sentinel2":
         collection = _sentinel2(ee, geom, start, end, cloud)
     elif sensor["id"] == "landsat":
         collection = _landsat(ee, geom, start, end, cloud)
     else:
-        collection = _modis(ee, geom, start, end)
+        crs, clip_geom = _modis_region(ee, geom)
+        collection = _modis(ee, clip_geom, start, end)
     count = int(collection.size().getInfo() or 0)
     if count == 0:
         raise ToolError(_empty_message(sensor, start, end, cloud))
@@ -254,9 +263,13 @@ def _median(ee, geometry, day, window, cloud, level):
         scenes = _scene_rows(ee, collection)
     except Exception:
         scenes = []
+    image = collection.median()
+    if crs is not None:
+        image = image.setDefaultProjection(crs)
     return {
-        "image": collection.median().clip(geom),
-        "geom": geom,
+        "image": image.clip(clip_geom),
+        "geom": clip_geom,
+        "crs": crs,
         "count": count,
         "start": start,
         "end": end,
@@ -416,6 +429,25 @@ def _landsat(ee, geom, start, end, cloud):
     )
 
 
+def _modis_region(ee, geom):
+    """Polygon and CRS for a MODIS query.
+
+    MOD09A1 and MYD09A1 footprints use SR-ORG:6974, the MODIS sinusoidal grid.
+    filterBounds and reduceRegion then call Collection.reduceColumns, which
+    tries to intersect that footprint with a geodesic EPSG:4326 polygon and
+    raises "Unable to compute intersection of geometries". A planar copy,
+    transformed into the image projection, keeps the intersection in one CRS.
+    """
+    projection = (
+        ee.ImageCollection("MODIS/061/MOD09A1")
+        .first()
+        .select("sur_refl_b01")
+        .projection()
+    )
+    region = ee.Geometry(geom, geodesic=False).transform(projection, 500)
+    return projection, region
+
+
 def _modis(ee, geom, start, end):
     def prep(image, sensor_name):
         qa = image.select("StateQA")
@@ -449,6 +481,14 @@ def _modis(ee, geom, start, end):
     def aqua(image):
         return prep(image, "MODIS Aqua")
 
-    terra_col = ee.ImageCollection("MODIS/061/MOD09A1").map(terra)
-    aqua_col = ee.ImageCollection("MODIS/061/MYD09A1").map(aqua)
-    return terra_col.merge(aqua_col).filterBounds(geom).filterDate(start, end)
+    def load(collection_id, wrap):
+        return (
+            ee.ImageCollection(collection_id)
+            .filterDate(start, end)
+            .filterBounds(geom)
+            .map(wrap)
+        )
+
+    return load("MODIS/061/MOD09A1", terra).merge(
+        load("MODIS/061/MYD09A1", aqua)
+    )
