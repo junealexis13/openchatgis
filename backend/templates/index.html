@@ -64,7 +64,7 @@
           <h3 class="text-sm font-semibold mb-1">Run</h3>
           <pre class="overflow-auto p-2 bg-ink border border-line rounded text-xs font-mono text-paper">cp .env.example .env
 docker compose up --build</pre>
-          <p class="mt-2">Once the container is up, the application is opened at <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8000</code>.</p>
+          <p class="mt-2">Once the container is up, the application is opened at <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8012</code>.</p>
           <p class="mt-2">A provider is then selected under Settings. A model name is entered in the event that a model other than the default is required, after which the API key is saved. The key remains in this browser.</p>
         </section>
 
@@ -77,7 +77,7 @@ docker compose up --build</pre>
             <li>In Google Cloud, an OAuth client of type <strong>Web application</strong> is created.</li>
             <li>The Earth Engine API is enabled on that project.</li>
             <li>On the OAuth consent screen, the Google account that will be used to sign in is added as a test user, in the event that the application is still under testing.</li>
-            <li>The following authorized redirect URI is registered: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8000/auth/gee/callback</code></li>
+            <li>The following authorized redirect URI is registered: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8012/auth/gee/callback</code></li>
             <li>The client id and the client secret are placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code> as <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_CLIENT_ID</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_CLIENT_SECRET</code>.</li>
           </ol>
           <p class="mt-2">With the foregoing in place, <strong>Settings</strong> is opened in the application, <strong>Google account</strong> is selected, the Cloud project id registered for Earth Engine is entered, and <strong>Connect</strong> is clicked.</p>

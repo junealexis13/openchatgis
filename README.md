@@ -11,7 +11,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:8000.
+Open http://localhost:8012.
 
 Pick a provider, type a model if you want something other than the default, and save an API key. The key stays in this browser.
 
@@ -26,7 +26,7 @@ One-time, for whoever deploys the app:
 1. In Google Cloud, create an OAuth client of type **Web application**.
 2. Enable the Earth Engine API on that project.
 3. On the OAuth consent screen, add the Google account you will sign in with as a test user if the app is in testing.
-4. Add this authorized redirect URI: `http://localhost:8000/auth/gee/callback`
+4. Add this authorized redirect URI: `http://localhost:8012/auth/gee/callback`
 5. Put the client id and secret in `.env` as `GEE_OAUTH_CLIENT_ID` and `GEE_OAUTH_CLIENT_SECRET`.
 
 Then in the app, open **Settings**, choose **Google account**, enter the Cloud project id that is registered for Earth Engine, and click **Connect**.

@@ -31,7 +31,7 @@ def gee_client_secret():
 def gee_redirect_uri():
     return os.environ.get(
         "GEE_OAUTH_REDIRECT_URI",
-        "http://localhost:8000/auth/gee/callback",
+        "http://localhost:8012/auth/gee/callback",
     ).strip()
 
 

@@ -57,14 +57,14 @@ export DJANGO_SETTINGS_MODULE=config.settings
   "${ROOT}/.venv/bin/python" manage.py collectstatic --noinput
 )
 
-if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:8000 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "Port 8000 is already in use. Stop the Docker app first: docker compose stop" >&2
+if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:8012 -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "Port 8012 is already in use. Stop the Docker app first: docker compose stop" >&2
   exit 1
 fi
 
-echo "openchatgis at http://localhost:8000"
+echo "openchatgis at http://localhost:8012"
 cd backend
 exec "${ROOT}/.venv/bin/python" -m uvicorn config.asgi:application \
   --host 127.0.0.1 \
-  --port 8000 \
+  --port 8012 \
   --timeout-keep-alive 120
