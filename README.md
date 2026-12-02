@@ -35,6 +35,8 @@ To use a service account instead, choose **Service account**, paste the JSON key
 
 For a public hostname, change `GEE_OAUTH_REDIRECT_URI` to `https://your-host/auth/gee/callback`, add that URI on the OAuth client, and set `CSRF_TRUSTED_ORIGINS` to `https://your-host`. Set `BEHIND_PROXY=1` when a proxy terminates TLS.
 
+The privacy policy and terms are served by the app at `/privacy` and `/terms`. On the OAuth consent screen, use `https://your-host/` as the homepage, `https://your-host/privacy` as the privacy policy, and `https://your-host/terms` as the terms. Set `LEGAL_CONTACT` to an email you read. Those pages describe this running copy. The code license, once you add one, is a separate file and is what lets other people copy the source.
+
 ## Ask for an index or a composite
 
 Try: `NDVI of Barangay San Antonio, Makati`

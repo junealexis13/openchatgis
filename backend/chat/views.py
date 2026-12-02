@@ -7,6 +7,7 @@ are not written to disk or to the log.
 import asyncio
 import json
 import logging
+import os
 import threading
 
 from django.http import JsonResponse, StreamingHttpResponse
@@ -26,6 +27,19 @@ _MAX_BODY = 1_000_000
 @ensure_csrf_cookie
 def index(request):
     return render(request, "index.html")
+
+
+def privacy_view(request):
+    return render(request, "privacy.html", _legal_context())
+
+
+def terms_view(request):
+    return render(request, "terms.html", _legal_context())
+
+
+def _legal_context():
+    contact = os.environ.get("LEGAL_CONTACT", "June Alexis").strip() or "June Alexis"
+    return {"contact": contact}
 
 
 def providers_view(request):

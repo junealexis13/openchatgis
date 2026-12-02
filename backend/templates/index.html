@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>openchatgis</title>
+  <link rel="icon" href="/static/image/openchatgislogo.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Manrope:wght@200..800&display=swap" rel="stylesheet">
@@ -33,12 +34,16 @@
     };
   </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=6">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
 </head>
 <body class="h-full text-sm text-paper bg-ink">
-  <div id="welcome" class="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-    <div class="w-full max-w-md bg-panel border border-line rounded p-5">
-      <h2 id="welcome-title" class="font-title text-2xl font-bold leading-tight mb-2 text-brass">Welcome to <strong>openChatGIS</strong></h2>
+  <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="flex min-h-full items-center justify-center">
+    <div data-welcome-card class="w-full max-w-md bg-panel border border-line rounded p-5">
+      <div class="flex items-center gap-3 mb-3">
+        <img src="/static/image/openchatgislogo.png" alt="" width="56" height="56" class="h-14 w-14 shrink-0">
+        <h2 id="welcome-title" class="font-title text-2xl font-bold leading-tight text-brass">Welcome to <strong>openChatGIS</strong></h2>
+      </div>
       <!-- Personal message: edit the paragraph below. -->
       <p class="text-muted leading-relaxed mb-4 text-justify">Hi! Welcome to my passion projects: <strong class="text-paper">openChatGIS</strong>.
         <br><br>This is a tool that allows you to chat with an llm and issue GIS commands to it through a chat interface. Everything you see is built to make your GIS workflows more efficient and less repetitive. The goal is to make it easier to use GIS tools and data in your daily work.
@@ -47,7 +52,9 @@
         <br>
         <br><b>June Alexis</b>
       </p>
+      <p class="text-xs text-muted mb-4"><a href="/privacy" class="underline">Privacy</a> · <a href="/terms" class="underline">Terms</a></p>
       <button type="button" id="welcome-close" class="px-3 py-1.5 bg-brass text-ink border border-brass rounded cursor-pointer">Continue</button>
+    </div>
     </div>
   </div>
   <div id="about" class="hidden fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="about-title" aria-hidden="true">
@@ -163,6 +170,7 @@ docker compose up --build</pre>
         <section>
           <h3 class="text-sm font-semibold mb-1">Notes</h3>
           <p>Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. LLM keys are not kept in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code>.</p>
+          <p class="mt-2"><a href="/privacy" class="underline">Privacy</a> and <a href="/terms" class="underline">terms</a> describe this running copy. They are separate from the license to copy the source code.</p>
           <p class="mt-2">Further static files, among them fonts, icons, and a local copy of Leaflet, may be placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/vendor/</code>. As it stands, the page loads Tailwind and Leaflet from their respective CDNs.</p>
         </section>
       </div>
@@ -175,7 +183,10 @@ docker compose up --build</pre>
         <span class="block h-0.5 w-full bg-paper"></span>
         <span class="block h-0.5 w-full bg-paper"></span>
       </button>
-      <span class="font-title text-xl font-bold leading-none text-brass">openchatgis</span>
+      <span class="flex items-center gap-2 min-w-0">
+        <img src="/static/image/openchatgislogo.png" alt="" width="28" height="28" class="h-7 w-7 shrink-0">
+        <span class="font-title text-xl font-bold leading-none text-brass truncate">openchatgis</span>
+      </span>
       <span id="setup-status" class="ml-auto text-muted text-xs whitespace-nowrap px-2 py-0.5 border border-line rounded-full bg-ink">No key · EE off</span>
       <button type="button" id="about-btn" class="shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
     </header>
@@ -277,6 +288,10 @@ docker compose up --build</pre>
         </form>
       </main>
     </div>
+    <footer class="shrink-0 h-7 flex items-center justify-center gap-3 bg-ink border-t border-line text-xs text-muted">
+      <a href="/privacy" class="hover:text-paper">Privacy</a>
+      <a href="/terms" class="hover:text-paper">Terms</a>
+    </footer>
   </div>
   <div id="metadata-dialog" class="hidden fixed inset-0 z-[1500] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="metadata-title" aria-hidden="true">
     <div class="w-full max-w-lg max-h-[min(85vh,36rem)] flex flex-col bg-panel border border-line rounded">
@@ -289,6 +304,6 @@ docker compose up --build</pre>
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=13"></script>
+  <script type="module" src="/static/js/app.js?v=15"></script>
 </body>
 </html>

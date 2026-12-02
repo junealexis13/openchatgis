@@ -126,8 +126,12 @@ export function initChat({ settings, map }) {
           open.content = text;
           open.pending = false;
           if (data.state === "error") open.role = "error";
+          else if (data.state === "done") markToolSuccess(open);
+          else open.ok = false;
         } else {
-          chat.messages.push({ role: data.state === "error" ? "error" : "tool", content: text });
+          const message = { role: data.state === "error" ? "error" : "tool", content: text };
+          if (data.state === "done") markToolSuccess(message);
+          chat.messages.push(message);
         }
       }
       renderTranscript();
@@ -149,12 +153,11 @@ export function initChat({ settings, map }) {
   }
 
   function showPending(text) {
-    const node = document.createElement("div");
-    node.className = "text-muted text-sm mb-2";
-    node.textContent = text;
+    const node = renderLiveStatus(text);
     transcript.appendChild(node);
     return {
       remove() {
+        stopLiveNode(node);
         node.remove();
       },
     };
@@ -216,6 +219,7 @@ export function initChat({ settings, map }) {
   }
 
   function renderTranscript() {
+    stopLiveStatuses();
     transcript.innerHTML = "";
     const chat = active();
     if (!chat || chat.messages.length === 0) {
@@ -243,14 +247,15 @@ export function initChat({ settings, map }) {
   }
 
   function renderText(message) {
+    if (message.role === "tool") {
+      return message.pending ? renderLiveStatus(message.content || "") : renderSettledStatus(message);
+    }
     const node = document.createElement("div");
     node.className = message.role === "user"
       ? "bg-raised border border-line rounded px-2 py-2 mb-2 ml-auto max-w-[85%] whitespace-pre-wrap text-paper"
       : message.role === "assistant"
         ? "mb-2 whitespace-pre-wrap text-paper"
-        : message.role === "error"
-          ? "text-clay text-sm mb-2"
-          : "text-muted text-sm mb-2";
+        : "text-clay text-sm mb-2";
     node.textContent = message.content || "";
     return node;
   }
@@ -354,6 +359,120 @@ export function initChat({ settings, map }) {
     localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
     localStorage.setItem(ACTIVE_KEY, activeId);
   }
+}
+
+const liveStops = new Set();
+
+function renderLiveStatus(text) {
+  const node = document.createElement("div");
+  node.className = "tool-line is-live";
+  node.setAttribute("role", "status");
+  node.setAttribute("aria-label", text);
+
+  const mark = document.createElement("span");
+  mark.className = "tool-mark";
+  mark.setAttribute("aria-hidden", "true");
+
+  const copy = document.createElement("span");
+  copy.className = "tool-copy";
+
+  const phrase = document.createElement("span");
+  phrase.className = "tool-phrase";
+  phrase.setAttribute("aria-hidden", "true");
+
+  const caret = document.createElement("span");
+  caret.className = "tool-caret";
+  caret.setAttribute("aria-hidden", "true");
+
+  const ellipsis = document.createElement("span");
+  ellipsis.className = "tool-ellipsis";
+  ellipsis.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 3; i += 1) {
+    const dot = document.createElement("span");
+    dot.textContent = ".";
+    ellipsis.appendChild(dot);
+  }
+
+  copy.append(phrase, caret, ellipsis);
+  node.append(mark, copy);
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || !text) {
+    phrase.textContent = text;
+    node.classList.add("is-typed");
+    return node;
+  }
+
+  let index = 0;
+  let timer = 0;
+  const stop = () => window.clearInterval(timer);
+  timer = window.setInterval(() => {
+    index += 1;
+    phrase.textContent = text.slice(0, index);
+    if (index >= text.length) {
+      stop();
+      liveStops.delete(stop);
+      node.classList.add("is-typed");
+    }
+  }, 34);
+  liveStops.add(stop);
+  node._stopLive = stop;
+  return node;
+}
+
+const CHECK_MS = 560;
+
+function markToolSuccess(message) {
+  message.ok = true;
+  if (!message.checkedAt) message.checkedAt = Date.now();
+}
+
+function renderSettledStatus(message) {
+  const text = message.content || "";
+  const success = message.ok ?? text !== "waiting for you";
+  const node = document.createElement("div");
+  node.className = "tool-line is-done";
+  const phrase = document.createElement("span");
+  phrase.className = "tool-phrase";
+  phrase.textContent = text;
+  if (!success) {
+    const mark = document.createElement("span");
+    mark.className = "tool-mark";
+    mark.setAttribute("aria-hidden", "true");
+    node.append(mark, phrase);
+    return node;
+  }
+  const elapsed = message.checkedAt ? Date.now() - message.checkedAt : CHECK_MS;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && elapsed < CHECK_MS) {
+    node.classList.add("is-check");
+    node.style.setProperty("--check-delay", `-${Math.max(0, elapsed)}ms`);
+  }
+  node.append(checkMark(), phrase);
+  return node;
+}
+
+function checkMark() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("tool-check");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M3.2 8.4 6.3 11.4 12.8 4.6");
+  svg.appendChild(path);
+  return svg;
+}
+
+function stopLiveNode(node) {
+  if (typeof node?._stopLive === "function") {
+    node._stopLive();
+    liveStops.delete(node._stopLive);
+  }
+}
+
+function stopLiveStatuses() {
+  for (const stop of liveStops) stop();
+  liveStops.clear();
 }
 
 function closePrompts(chat) {

@@ -1,5 +1,5 @@
 import { getProviders } from "./api.js?v=6";
-import { initChat } from "./chat.js?v=7";
+import { initChat } from "./chat.js?v=9";
 import { initMap } from "./map.js?v=13";
 import { initSettings } from "./settings.js?v=8";
 
@@ -23,7 +23,7 @@ function initWelcome() {
   const dismiss = () => welcome.classList.add("hidden");
   close.addEventListener("click", dismiss);
   welcome.addEventListener("click", (event) => {
-    if (event.target === welcome) dismiss();
+    if (!event.target.closest("[data-welcome-card]")) dismiss();
   });
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !welcome.classList.contains("hidden")) dismiss();

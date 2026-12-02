@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · openchatgis</title>
+  <link rel="icon" href="/static/image/openchatgislogo.png" type="image/png">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #141311; color: #eceae4; font: 16px/1.6 ui-sans-serif, system-ui, sans-serif; }
+    main { max-width: 42rem; margin: 0 auto; padding: 32px 20px 80px; }
+    h1 { font-family: Georgia, "Times New Roman", serif; font-size: 2.4rem; line-height: 1.1; font-weight: 700; color: #c4a574; margin: 0 0 8px; }
+    h2 { font-size: 1.05rem; margin: 1.8rem 0 0.35rem; }
+    p, li { margin: 0.45rem 0; }
+    a { color: #c4a574; }
+    .meta { color: #9a958c; margin: 0 0 1.25rem; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; margin-bottom: 28px; }
+    nav .brand { display: inline-flex; align-items: center; gap: 10px; font-family: Georgia, "Times New Roman", serif; font-size: 1.4rem; font-weight: 700; color: #c4a574; text-decoration: none; margin-right: auto; }
+    nav .brand img { width: 32px; height: 32px; display: block; }
+    nav a:not(.brand) { color: #9a958c; }
+    ul { padding-left: 1.2rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav>
+      <a class="brand" href="/"><img src="/static/image/openchatgislogo.png" alt="" width="32" height="32">openchatgis</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </nav>
+    <h1>{% block heading %}{% endblock %}</h1>
+    <p class="meta">Effective 3 December 2026. This page describes the running copy of openchatgis you are visiting.</p>
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

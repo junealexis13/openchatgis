@@ -1,0 +1,35 @@
+{% extends "legal.html" %}
+{% block title %}Terms of service{% endblock %}
+{% block heading %}Terms of service{% endblock %}
+{% block body %}
+<p>These terms cover use of the running copy of openchatgis you are visiting. They do not license the source code. If the repository includes an open-source license, that license covers copying and modifying the code. Running your own copy makes you the operator of that copy, and these terms then apply only if you offer the service under them.</p>
+<p>The operator is whoever deployed this copy. The project author is June Alexis. Contact for this deployment: {{ contact }}.</p>
+<p>By using this copy you agree to these terms. If you do not agree, do not use it.</p>
+
+<h2>What the service does</h2>
+<p>openchatgis is a chat window under a map. You choose a language-model provider and supply your own API key. The server uses that key for the request you send and does not save it. Boundary lookup uses administrative-boundary files loaded by this deployment. Indices and color composites come from Google Earth Engine after you connect a Google account or a service account. The project is in development. Answers, boundaries, and imagery can be wrong or unavailable.</p>
+
+<h2>Your accounts, keys, and charges</h2>
+<p>You need the right to use every credential you connect. That includes the language-model API key, the Google account, the Cloud project id, and any service-account key.</p>
+<ul>
+  <li>Model charges are between you and the provider for the key you entered.</li>
+  <li>Earth Engine and Google Cloud charges are between you and Google, on the project you entered. This deployment does not sell Earth Engine quota and does not pay that bill.</li>
+  <li>Google's terms, Earth Engine's terms, and the model provider's terms also apply to those parts.</li>
+</ul>
+<p>A Google sign-in authorizes this deployment to request Earth Engine computations for you. It does not give you Earth Engine access you do not already have, and it does not give the operator ownership of your Cloud project.</p>
+
+<h2>Acceptable use</h2>
+<p>Use the service lawfully. Do not interfere with the host, probe or collect credentials, or send the service data you are not allowed to share. Do not present model output or a map from this service as a survey, a legal boundary, or a safety decision on its own.</p>
+
+<h2>No warranty</h2>
+<p>The service is provided as is and as available. The operator does not warrant that it will be accurate, complete, uninterrupted, or fit for a particular purpose. Boundary files, model replies, index values, and imagery are aids. Check anything that matters against a source you trust.</p>
+
+<h2>Liability</h2>
+<p>To the extent the law allows, the operator and the project author are not liable for lost data, model output, Earth Engine or API charges, or decisions you make from the chat or the map. Some places do not allow a limit like this. In those places, the operator's liability is limited to what the law still requires.</p>
+
+<h2>Stopping</h2>
+<p>You can stop by leaving the site and clearing its data in your browser. The operator may change, suspend, or discontinue this deployment.</p>
+
+<h2>Changes</h2>
+<p>If these terms change, the effective date at the top will change. Continuing to use this deployment after that date means you accept the updated terms. The current terms are the page at <a href="/terms">/terms</a> on this host.</p>
+{% endblock %}

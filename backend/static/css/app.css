@@ -135,3 +135,191 @@ input[type="checkbox"] {
 .leaflet-container a.leaflet-popup-close-button:hover {
   color: var(--paper);
 }
+
+.tool-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  min-height: 1.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.tool-mark {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--brass);
+}
+
+.tool-line.is-live .tool-mark {
+  animation: tool-pulse 1.35s ease-out infinite;
+}
+
+.tool-line.is-done .tool-mark {
+  width: 0.6rem;
+  height: 1px;
+  border-radius: 0;
+  opacity: 0.85;
+}
+
+.tool-check {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+
+.tool-check path {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 0;
+}
+
+.tool-line.is-check .tool-check {
+  animation: tool-check-pop 0.5s ease var(--check-delay, 0ms) both;
+}
+
+.tool-line.is-check .tool-check path {
+  stroke-dashoffset: 16;
+  animation: tool-check-draw 0.5s ease var(--check-delay, 0ms) forwards;
+}
+
+.tool-copy {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.tool-phrase {
+  white-space: pre;
+}
+
+.tool-caret {
+  width: 1px;
+  height: 0.9em;
+  margin-left: 1px;
+  flex: none;
+  background: var(--brass);
+  animation: tool-blink 0.95s steps(1, end) infinite;
+}
+
+.tool-ellipsis {
+  display: none;
+  width: 1.15em;
+  margin-left: 1px;
+}
+
+.tool-line.is-typed .tool-ellipsis {
+  display: inline-flex;
+}
+
+.tool-ellipsis span {
+  opacity: 0;
+}
+
+.tool-line.is-typed .tool-ellipsis span {
+  animation: tool-ellipsis 1.2s infinite;
+}
+
+.tool-ellipsis span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.tool-ellipsis span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes tool-pulse {
+  0% {
+    transform: scale(0.82);
+    box-shadow: 0 0 0 0 rgba(196, 165, 116, 0.5);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 5px rgba(196, 165, 116, 0);
+  }
+  100% {
+    transform: scale(0.82);
+    box-shadow: 0 0 0 0 rgba(196, 165, 116, 0);
+  }
+}
+
+@keyframes tool-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tool-ellipsis {
+  0%,
+  20% {
+    opacity: 0.15;
+  }
+  45%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes tool-check-draw {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tool-check-pop {
+  0% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-mark,
+  .tool-caret,
+  .tool-ellipsis span,
+  .tool-check,
+  .tool-check path {
+    animation: none;
+  }
+
+  .tool-check path {
+    stroke-dashoffset: 0;
+  }
+
+  .tool-caret {
+    opacity: 0;
+  }
+
+  .tool-ellipsis span {
+    opacity: 1;
+  }
+}
