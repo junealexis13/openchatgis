@@ -22,24 +22,29 @@ from llm.providers import build_model, public_providers
 log = logging.getLogger("chat")
 
 _MAX_BODY = 1_000_000
+SOURCE_URL = "https://github.com/junealexis13/openchatgis"
 
 
 @ensure_csrf_cookie
 def index(request):
-    return render(request, "index.html")
+    return render(request, "index.html", {"source_url": SOURCE_URL})
 
 
 def privacy_view(request):
-    return render(request, "privacy.html", _legal_context())
+    context = _legal_context()
+    context["page"] = "privacy"
+    return render(request, "privacy.html", context)
 
 
 def terms_view(request):
-    return render(request, "terms.html", _legal_context())
+    context = _legal_context()
+    context["page"] = "terms"
+    return render(request, "terms.html", context)
 
 
 def _legal_context():
     contact = os.environ.get("LEGAL_CONTACT", "June Alexis").strip() or "June Alexis"
-    return {"contact": contact}
+    return {"contact": contact, "source_url": SOURCE_URL}
 
 
 def providers_view(request):

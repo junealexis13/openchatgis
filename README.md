@@ -1,68 +1,74 @@
 # openchatgis
 
-A plain chat window under a map canvas. You bring an LLM API key. The server uses it for that request and does not save it. Boundary lookup reads a Philippines GeoParquet. Indices and composites come from Google Earth Engine, after you sign in with Google or connect a service account. A barangay uses Sentinel-2. A municipality uses Landsat 8/9. A province or region uses MODIS.
+The present repository contains openchatgis, a chat window placed beneath a map canvas. The language model is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor is selected according to the administrative level of the unit being requested, wherein a barangay is taken from Sentinel-2, a municipality from Landsat 8/9, and a province or a region from MODIS.
 
-The supported way to run it is Docker. The image is Python 3.12. The `.venv` in this repo is older and is not used.
+The public source is published at [https://github.com/junealexis13/openchatgis](https://github.com/junealexis13/openchatgis).
 
-## Run
+The supported means of running the application is Docker. The image is built on Python 3.12. The `.venv` present in this repository belongs to an earlier interpreter and is not the environment utilized by the container.
+
+## 1. Manner of running the application
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:8012.
+Once the container is up, the application is opened at http://localhost:8012.
 
-Pick a provider, type a model if you want something other than the default, and save an API key. The key stays in this browser.
+A provider is then selected under Settings. A model name is entered in the event that a model other than the default is required, after which the API key is saved. The key remains in this browser.
 
-## Earth Engine login
+## 2. Earth Engine authentication
 
-Open **Settings** and choose **Google account** or **Service account**. The credential stays in this browser and is sent with the chat request. The server does not save it.
+Under **Settings**, either **Google account** or **Service account** is selected. The credential remains in this browser and is attached to the chat request. The server does not store the same.
 
-A Google login does not create a service account. It gives this app a refresh token, and Earth Engine then issues short-lived access tokens. The refresh token stays in the browser.
+It should be noted that a Google sign-in does not provision a service account. What it provides is a refresh token for this application, from which Earth Engine subsequently issues short-lived access tokens. The refresh token remains in the browser.
 
-One-time, for whoever deploys the app:
+The following is performed once, by whoever is deploying the application:
 
-1. In Google Cloud, create an OAuth client of type **Web application**.
-2. Enable the Earth Engine API on that project.
-3. On the OAuth consent screen, add the Google account you will sign in with as a test user if the app is in testing.
-4. Add this authorized redirect URI: `http://localhost:8012/auth/gee/callback`
-5. Put the client id and secret in `.env` as `GEE_OAUTH_CLIENT_ID` and `GEE_OAUTH_CLIENT_SECRET`.
+1. In Google Cloud, an OAuth client of type **Web application** is created.
+2. The Earth Engine API is enabled on that project.
+3. On the OAuth consent screen, the Google account that will be used to sign in is added as a test user, in the event that the application is still under testing.
+4. The following authorized redirect URI is registered: `http://localhost:8012/auth/gee/callback`
+5. The client id and the client secret are placed in `.env` as `GEE_OAUTH_CLIENT_ID` and `GEE_OAUTH_CLIENT_SECRET`.
 
-Then in the app, open **Settings**, choose **Google account**, enter the Cloud project id that is registered for Earth Engine, and click **Connect**.
+With the foregoing in place, **Settings** is opened in the application, **Google account** is selected, the Cloud project id registered for Earth Engine is entered, and **Connect** is clicked.
 
-To use a service account instead, choose **Service account**, paste the JSON key or choose the key file, and set the Cloud project id. If that field is empty, the key's `project_id` is used. The service account must be registered for Earth Engine, and the Earth Engine API must be enabled on its project. Google sign-in is not required for this option.
+Where a service account is preferred instead, **Service account** is selected, the JSON key is pasted or the key file is chosen, and the Cloud project id is set. In the event that the said field is left blank, the `project_id` carried inside the key is the one utilized. The service account must already be registered for Earth Engine, and the Earth Engine API must be enabled on its corresponding project. Google sign-in is not required under this option.
 
-For a public hostname, change `GEE_OAUTH_REDIRECT_URI` to `https://your-host/auth/gee/callback`, add that URI on the OAuth client, and set `CSRF_TRUSTED_ORIGINS` to `https://your-host`. Set `BEHIND_PROXY=1` when a proxy terminates TLS.
+For a hostname that is publicly reachable, `GEE_OAUTH_REDIRECT_URI` is set to `https://your-host/auth/gee/callback`, that URI is registered on the OAuth client, and `CSRF_TRUSTED_ORIGINS` is set to `https://your-host`. `BEHIND_PROXY=1` is set in the case where a reverse proxy is the component terminating TLS.
 
-The privacy policy and terms are served by the app at `/privacy` and `/terms`. On the OAuth consent screen, use `https://your-host/` as the homepage, `https://your-host/privacy` as the privacy policy, and `https://your-host/terms` as the terms. Set `LEGAL_CONTACT` to an email you read. Those pages describe this running copy. The code license, once you add one, is a separate file and is what lets other people copy the source.
+## 3. Requesting an index or a composite
 
-## Ask for an index or a composite
+A request may be phrased in the following manner: `NDVI of Barangay San Antonio, Makati`
 
-Try: `NDVI of Barangay San Antonio, Makati`
+The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance `2024-03-15`, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.
 
-Indices are NDVI, EVI, SAVI, and NDMI. Composites are true color, false color, agriculture, and geology. The assistant looks up the place and draws the boundary on the canvas. If several places match, it asks which one. If you did not give a date, it asks for one. Reply with a day such as `2024-03-15`. It then requests imagery around that day. An index reports the mean and adds a colored raster. A composite adds the color image.
+At barangay level the source is Sentinel-2 at 10 m. At municipality level the source is Landsat 8/9 at 30 m. At province or region level the source is MODIS at 500 m.
 
-A barangay uses Sentinel-2 at 10 m. A municipality uses Landsat 8/9 at 30 m. A province or region uses MODIS at 500 m.
+## 4. Boundary files
 
-## Boundary files
+GeoParquet files are placed in `data/boundaries/` or in `resources/ph_bounds/`. Both directories are mounted into the container. `data/boundaries/` is the one inspected first. Where no recognized boundary file is already present, `init.sh` and `docker compose up` download the archive and extract it into `data/boundaries/`. Column names and file names are documented in [data/boundaries/README.md](data/boundaries/README.md). Where a new extract carries column names other than those already known, the mapping for the same is adjusted in `backend/gis_tools/schema.py`.
 
-Put GeoParquet files in `data/boundaries/` or `resources/ph_bounds/`. Both directories are mounted into the container. `data/boundaries/` is checked first. If no recognized boundary file is already there, `init.sh` and `docker compose up` download the archive and extract it into `data/boundaries/`. Column names and file names are documented in [data/boundaries/README.md](data/boundaries/README.md). Change `backend/gis_tools/schema.py` if a new extract uses different columns.
+The application will still start in the event that the folder contains no files. Lookup will then report that no boundary file has been loaded.
 
-The app still starts when the folder is empty. Lookup then says that no boundary file is loaded.
+## 5. Organization of the source
 
-## Where the code lives
-
-- `backend/static/js/` — page, chat, map, settings
-- `backend/chat/agent.py` — the tool loop
+- `backend/static/js/` — the page, the chat, the map, and settings
+- `backend/chat/agent.py` — the tool-calling loop
 - `backend/llm/providers.py` — OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL
-- `backend/gis_tools/` — boundary lookup, grouped index and composite tools, plus the registry
-- `backend/gee/` — Google login and Earth Engine credentials
-- `GET /api/tools` and `POST /api/tools/<name>` — the same tools over HTTP
-- `/mcp` — the same tools over MCP
+- `backend/gis_tools/` — boundary lookup, the grouped index and composite tools, and the registry
+- `backend/gee/` — Google sign-in and Earth Engine credentials
+- `GET /api/tools` and `POST /api/tools/<name>` — the same tools exposed over HTTP
+- `/mcp` — the same tools exposed over MCP
 
-Add a tool by writing a file in `backend/gis_tools/`, registering a `ToolSpec`, and importing that module from `registry.ensure`.
+A tool is added by writing a module under `backend/gis_tools/`, registering a `ToolSpec` for it, and importing that module from `registry.ensure`.
 
-## Notes
+## 6. Privacy, terms, and the public repository
 
-Tailwind and Leaflet load from CDNs, so the browser needs a network connection for the UI, for the OpenStreetMap basemap, and for Earth Engine tiles. LLM keys are not in `.env`.
+The privacy policy and the terms of use are served by the application at `/privacy` and `/terms`. On the OAuth consent screen, `https://your-host/` is entered as the homepage, `https://your-host/privacy` as the privacy policy, and `https://your-host/terms` as the terms. `LEGAL_CONTACT` is set to an email that is actually read. The said pages describe the running copy. They are separate from the license that governs the copying of the source, which, once it is added, is a file of its own.
+
+The source itself is the public repository at [https://github.com/junealexis13/openchatgis](https://github.com/junealexis13/openchatgis).
+
+## 7. Notes
+
+Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. LLM keys are not kept in `.env`.

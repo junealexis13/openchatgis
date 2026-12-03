@@ -39,20 +39,20 @@
 <body class="h-full text-sm text-paper bg-ink">
   <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="flex min-h-full items-center justify-center">
-    <div data-welcome-card class="w-full max-w-md bg-panel border border-line rounded p-5">
+    <div data-welcome-card class="w-full max-w-lg bg-panel border border-line rounded p-5">
       <div class="flex items-center gap-3 mb-3">
         <img src="/static/image/openchatgislogo.png" alt="" width="56" height="56" class="h-14 w-14 shrink-0">
         <h2 id="welcome-title" class="font-title text-2xl font-bold leading-tight text-brass">Welcome to <strong>openChatGIS</strong></h2>
       </div>
       <!-- Personal message: edit the paragraph below. -->
-      <p class="text-muted leading-relaxed mb-4 text-justify">Hi! Welcome to my passion projects: <strong class="text-paper">openChatGIS</strong>.
-        <br><br>This is a tool that allows you to chat with an llm and issue GIS commands to it through a chat interface. Everything you see is built to make your GIS workflows more efficient and less repetitive. The goal is to make it easier to use GIS tools and data in your daily work.
-        <br><br>The project is still in development, so expect some bugs (sorry for that!). Features to be added in the future. Feel free to reach out to me if you have any questions or feedback.
-        <br>Thank you for using openChatGIS!
-        <br>
-        <br><b>June Alexis</b>
+      <p class="text-muted leading-relaxed mb-4 text-justify">The present page is the point of entry to <strong class="text-paper">openChatGIS</strong>, a chat placed beneath a map, through which geographic commands may be issued to a language model. The interface has been prepared with the end view of reducing repetitive steps in ordinary GIS work, so that boundary lookup, spectral indices, and color composites may be requested from a single conversation.</p>
+      <p class="text-muted leading-relaxed mb-4 text-justify">It is worthy to note that the project remains under development. Certain behaviors may therefore fall short of what is expected, and further features are still to be added. Questions and observations may be addressed to the author.</p>
+      <p class="text-paper mb-4"><b>June Alexis</b></p>
+      <p class="text-xs text-muted mb-4 flex flex-wrap gap-x-4 gap-y-1">
+        <a href="/privacy" class="underline hover:text-paper">Privacy</a>
+        <a href="/terms" class="underline hover:text-paper">Terms</a>
+        <a href="{{ source_url }}" class="underline hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
       </p>
-      <p class="text-xs text-muted mb-4"><a href="/privacy" class="underline">Privacy</a> · <a href="/terms" class="underline">Terms</a></p>
       <button type="button" id="welcome-close" class="px-3 py-1.5 bg-brass text-ink border border-brass rounded cursor-pointer">Continue</button>
     </div>
     </div>
@@ -170,7 +170,8 @@ docker compose up --build</pre>
         <section>
           <h3 class="text-sm font-semibold mb-1">Notes</h3>
           <p>Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. LLM keys are not kept in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code>.</p>
-          <p class="mt-2"><a href="/privacy" class="underline">Privacy</a> and <a href="/terms" class="underline">terms</a> describe this running copy. They are separate from the license to copy the source code.</p>
+          <p class="mt-2">The privacy policy is served at <a href="/privacy" class="underline">/privacy</a>, and the terms of use are served at <a href="/terms" class="underline">/terms</a>. The said pages describe this running copy. They are separate from the license that governs the copying of the source.</p>
+          <p class="mt-2">The public repository, in which the source of the software is published, is <a href="{{ source_url }}" class="underline break-all" target="_blank" rel="noopener noreferrer">{{ source_url }}</a>.</p>
           <p class="mt-2">Further static files, among them fonts, icons, and a local copy of Leaflet, may be placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/vendor/</code>. As it stands, the page loads Tailwind and Leaflet from their respective CDNs.</p>
         </section>
       </div>
@@ -188,6 +189,11 @@ docker compose up --build</pre>
         <span class="font-title text-xl font-bold leading-none text-brass truncate">openchatgis</span>
       </span>
       <span id="setup-status" class="ml-auto text-muted text-xs whitespace-nowrap px-2 py-0.5 border border-line rounded-full bg-ink">No key · EE off</span>
+      <nav class="hidden md:flex items-center gap-3 text-xs text-muted" aria-label="Site">
+        <a href="/privacy" class="hover:text-paper">Privacy</a>
+        <a href="/terms" class="hover:text-paper">Terms</a>
+        <a href="{{ source_url }}" class="hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
+      </nav>
       <button type="button" id="about-btn" class="shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
     </header>
     <div id="settings-backdrop" class="hidden fixed inset-0 z-[1150] bg-black/60"></div>
@@ -288,9 +294,10 @@ docker compose up --build</pre>
         </form>
       </main>
     </div>
-    <footer class="shrink-0 h-7 flex items-center justify-center gap-3 bg-ink border-t border-line text-xs text-muted">
+    <footer class="shrink-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 bg-ink border-t border-line text-xs text-muted">
       <a href="/privacy" class="hover:text-paper">Privacy</a>
       <a href="/terms" class="hover:text-paper">Terms</a>
+      <a href="{{ source_url }}" class="hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
     </footer>
   </div>
   <div id="metadata-dialog" class="hidden fixed inset-0 z-[1500] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="metadata-title" aria-hidden="true">
