@@ -34,7 +34,7 @@
     };
   </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=10">
+  <link rel="stylesheet" href="/static/css/app.css?v=11">
 </head>
 <body class="h-full text-sm text-paper bg-ink">
   <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -301,9 +301,9 @@ docker compose up --build</pre>
     <section id="canvas-pane" class="relative flex flex-col flex-1 min-h-[180px] bg-ink">
       <div class="relative flex-1 min-h-0 overflow-hidden">
         <div id="map" class="absolute inset-0 z-0 bg-ink"></div>
-        <div class="pointer-events-none absolute z-30 left-2 bottom-2 flex w-60 max-w-[70%] max-h-[calc(100%-1rem)] flex-col-reverse items-start gap-2">
-          <div id="imagery-meta" class="pointer-events-auto hidden min-h-0 w-full overflow-auto bg-panel text-paper border border-line rounded p-2 text-xs"></div>
-          <div id="legend" class="pointer-events-auto hidden shrink-0 w-36 bg-panel text-paper border border-line rounded p-2 text-xs"></div>
+        <div class="map-corner">
+          <div id="legend" class="hidden w-36 bg-panel text-paper border border-line rounded p-2 text-xs"></div>
+          <div id="imagery-meta" class="hidden w-full bg-panel text-paper border border-line rounded p-2 text-xs"></div>
         </div>
       </div>
     </section>
@@ -342,6 +342,6 @@ docker compose up --build</pre>
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=26"></script>
+  <script type="module" src="/static/js/app.js?v=27"></script>
 </body>
 </html>

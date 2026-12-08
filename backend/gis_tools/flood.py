@@ -471,8 +471,11 @@ def _assemble(ee, geom, before, after, threshold, scale, speckle):
         scenes.extend(_scene_rows(listed.get("after_dates"), listed.get("after_assets"), "after"))
     except Exception:
         scenes = []
+    # visualize() turns the mask into opaque blue with a transparent background.
+    # A min equal to the max leaves the map tiles blank.
+    painted = flooded.gt(0).selfMask().visualize(min=0, max=1, palette=[_BLUE])
     return {
-        "tile_url": _tile(flooded, {"min": 1, "max": 1, "palette": [_BLUE]}),
+        "tile_url": _tile(painted, {}),
         "before_url": _tile(before_view, _SAR_VIS),
         "after_url": _tile(after_view, _SAR_VIS),
         "area_km2": area_km2,

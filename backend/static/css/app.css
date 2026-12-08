@@ -97,6 +97,33 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
+.map-corner {
+  position: absolute;
+  z-index: 30;
+  left: 0.5rem;
+  top: 5.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 15rem;
+  max-width: 70%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.map-corner > * {
+  pointer-events: auto;
+}
+
+#imagery-meta {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .compare-ui {
   position: absolute;
   inset: 0;
@@ -106,7 +133,7 @@ input[type="checkbox"] {
 
 .compare-tag {
   position: absolute;
-  top: 46px;
+  top: 12px;
   padding: 4px 8px;
   background: rgba(20, 19, 17, 0.72);
   color: var(--paper);

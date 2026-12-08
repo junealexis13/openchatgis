@@ -35,8 +35,11 @@ export function initMap(element, legendEl) {
   basemapPane.style.zIndex = "100";
   const beforePane = map.createPane("compare-before");
   const afterPane = map.createPane("compare-after");
+  const floodPane = map.createPane("compare-flood");
   beforePane.style.zIndex = "200";
   afterPane.style.zIndex = "210";
+  floodPane.style.zIndex = "320";
+  floodPane.style.pointerEvents = "none";
 
   let basemapLayer = null;
   let compare = null;
@@ -103,8 +106,9 @@ export function initMap(element, legendEl) {
     const percent = ratio * 100;
     beforePane.style.clipPath = `inset(0 ${100 - percent}% 0 0)`;
     afterPane.style.clipPath = `inset(0 0 0 ${percent}%)`;
+    floodPane.style.clipPath = `inset(0 0 0 ${percent}%)`;
     compare.divider.style.left = `${percent}%`;
-    compare.beforeTag.style.left = `max(46px, calc(${percent}% - 78px))`;
+    compare.beforeTag.style.left = `max(52px, calc(${percent}% - 78px))`;
     compare.afterTag.style.left = `min(calc(100% - 72px), calc(${percent}% + 16px))`;
     compare.divider.setAttribute("aria-valuenow", String(Math.round(percent)));
   }
@@ -123,6 +127,7 @@ export function initMap(element, legendEl) {
     }
     beforePane.style.clipPath = "";
     afterPane.style.clipPath = "";
+    floodPane.style.clipPath = "";
   }
 
   function showCompare(layer) {
@@ -132,11 +137,14 @@ export function initMap(element, legendEl) {
       L.tileLayer(layer.after_url, { pane: "compare-after", maxZoom: 19 }),
     ];
     if (layer.overlay_url) {
-      layers.push(L.tileLayer(layer.overlay_url, {
-        pane: "compare-after",
-        opacity: 0.85,
+      const flood = L.tileLayer(layer.overlay_url, {
+        pane: "compare-flood",
+        opacity: 1,
         maxZoom: 19,
-      }));
+        zIndex: 320,
+      });
+      flood.setZIndex(320);
+      layers.push(flood);
     }
     for (const item of layers) item.addTo(map);
 
@@ -224,6 +232,7 @@ export function initMap(element, legendEl) {
       showCompare(layer);
       showLegend(legendEl, layer.legend);
       if (layer.metadata) showMetadata(layer.metadata);
+      limitMetadata();
       return;
     }
     if (layer.type === "tile" && layer.url) {
@@ -240,8 +249,16 @@ export function initMap(element, legendEl) {
     }
   }
 
+  function limitMetadata() {
+    const card = document.getElementById("imagery-meta");
+    if (!card) return;
+    const height = element.clientHeight || 0;
+    if (height > 0) card.style.maxHeight = Math.round(height * 0.3) + "px";
+  }
+
   function invalidate() {
     map.invalidateSize();
+    limitMetadata();
   }
 
   setTimeout(invalidate, 0);
@@ -291,6 +308,10 @@ function showLegend(legendEl, legend) {
 function showMetadata(metadata) {
   const card = document.getElementById("imagery-meta");
   if (!card || !metadata) return;
+  const mapEl = document.getElementById("map");
+  if (mapEl && mapEl.clientHeight > 0) {
+    card.style.maxHeight = Math.round(mapEl.clientHeight * 0.3) + "px";
+  }
   card.classList.remove("hidden");
   card.replaceChildren();
   if (metadata.product) {
