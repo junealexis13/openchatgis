@@ -6,6 +6,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.supabase_auth import ensure_session, lookup_for_session
 from gee.credentials import service_account_text
 from gis_tools.base import ToolContext
 from gis_tools.registry import all_tools, call, get
@@ -34,6 +35,8 @@ def tools_view(request):
 @csrf_exempt
 @require_POST
 def tool_call_view(request, name):
+    if ensure_session(request) is None:
+        return JsonResponse({"error": "Sign in required."}, status=401)
     if len(request.body) > _MAX_BODY:
         return JsonResponse({"error": "request too large"}, status=413)
     try:
@@ -52,6 +55,7 @@ def tool_call_view(request, name):
         gee_refresh_token=str(body.get("gee_refresh_token") or ""),
         gee_project=str(body.get("gee_project") or ""),
         gee_service_account=service_account_text(body.get("gee_service_account")),
+        lookup=lookup_for_session(request),
     )
     result = call(name, args, ctx)
     body = {"ok": result.ok, "text": result.text, "map_layers": result.map_layers}

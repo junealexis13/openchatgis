@@ -1,9 +1,9 @@
 """Shared Earth Engine surface reflectance for indices and composites.
 
-Barangay uses Sentinel-2 at 10 m. Municipality uses Landsat 8/9 at 30 m.
-Province and region use MODIS at 500 m. Every sensor is renamed to
-blue, green, red, nir, swir1, swir2 in reflectance units from 0 to 1.
-The date stays required so the model has to ask instead of picking one.
+The account picks the satellite for each administrative level. Every sensor
+is renamed to blue, green, red, nir, swir1, swir2 in reflectance units
+from 0 to 1. The date stays required so the model has to ask instead of
+picking one.
 """
 
 from datetime import datetime, timedelta
@@ -11,53 +11,27 @@ from datetime import datetime, timedelta
 from gee.credentials import GeeError, run_with_ee
 from gis_tools.base import ToolError, ToolResult
 from gis_tools.boundaries import catalog
+from gis_tools.lookup import allowed_sentence, coerce_lookup, resolve_sensor_id
+from gis_tools.sensors import LEVELS, SENSOR_BY_ID
 
 BANDS = ["blue", "green", "red", "nir", "swir1", "swir2"]
 
-_SENTINEL2 = {
-    "id": "sentinel2",
-    "label": "Sentinel-2",
-    "pixel_m": 10,
-    "scale": 10,
-    "scene_noun": "Sentinel-2 scene(s)",
-    "uses_scene_cloud": True,
-    "collections": ["COPERNICUS/S2_SR_HARMONIZED"],
-}
-_LANDSAT = {
-    "id": "landsat",
-    "label": "Landsat 8/9",
-    "pixel_m": 30,
-    "scale": 30,
-    "scene_noun": "Landsat 8/9 scene(s)",
-    "uses_scene_cloud": True,
-    "collections": ["LANDSAT/LC08/C02/T1_L2", "LANDSAT/LC09/C02/T1_L2"],
-}
-_MODIS = {
-    "id": "modis",
-    "label": "MODIS",
-    "pixel_m": 500,
-    "scale": 500,
-    "scene_noun": "MODIS 8-day composite(s)",
-    "uses_scene_cloud": False,
-    "collections": ["MODIS/061/MOD09A1", "MODIS/061/MYD09A1"],
-}
-_BY_LEVEL = {
-    "barangay": _SENTINEL2,
-    "municipality": _LANDSAT,
-    "province": _MODIS,
-    "region": _MODIS,
-}
 
-
-def sensor_for(level):
-    found = _BY_LEVEL.get(level)
-    if found is None:
+def sensor_for(level, sensor_id, *, mask_clouds=True):
+    if level not in LEVELS:
         raise ToolError(
             f"No imagery sensor for level '{level}'. "
             "Expected barangay, municipality, province, or region."
         )
+    found = SENSOR_BY_ID.get(sensor_id)
+    if found is None or level not in found["levels"]:
+        label = found["label"] if found else sensor_id
+        raise ToolError(f"{label} is not used for a {level}. {allowed_sentence(level)}")
     chosen = dict(found)
     chosen["level"] = level
+    chosen["mask_clouds"] = bool(mask_clouds)
+    chosen["collections"] = list(found["collections"])
+    chosen["bands"] = list(found.get("bands") or [])
     return chosen
 
 
@@ -133,12 +107,10 @@ def coverage_text(sensor, count, start, end, cloud):
         f". Source: {sensor['label']} at {sensor['pixel_m']} m "
         f"for this {sensor['level']}."
     )
-    if sensor["id"] == "modis":
-        text += " Cloudy and shadowed pixels were masked with the MODIS state flags."
-    elif sensor["id"] == "landsat":
-        text += " Cloud, cirrus, and shadow pixels were masked with QA_PIXEL."
+    if sensor.get("mask_clouds", True):
+        text += " " + sensor["mask_note"]
     else:
-        text += " Cloud, cirrus, and shadow pixels were masked with the scene class layer."
+        text += " Cloudy and shadowed pixels were left in the composite."
     return text
 
 
@@ -176,6 +148,8 @@ def image_metadata(prepared, *, product, requested_date):
         "scene_count": prepared["count"],
         "collections": list(sensor.get("collections") or []),
         "scenes": scenes,
+        "source": sensor["label"],
+        "cloud_mask": bool(sensor.get("mask_clouds", True)),
     }
     if sensor.get("uses_scene_cloud"):
         metadata["max_cloud"] = prepared["cloud"]
@@ -206,14 +180,20 @@ def mean_of(ee, image, geom, scale, band, crs=None):
     return stats.get(band)
 
 
-def run_for(ctx, *, code, date, window_days, max_cloud, compute):
+def run_for(ctx, *, code, date, window_days, max_cloud, sensor, product, compute):
+    lookup = coerce_lookup(getattr(ctx, "lookup", None))
     day = parse_date(date)
     match, feature = load_match(code)
     window = clamp_window(window_days)
-    cloud = clamp_cloud(max_cloud)
+    cloud = lookup["cloud_cover"] if max_cloud is None else clamp_cloud(max_cloud)
+    chosen = sensor_for(
+        match.level,
+        resolve_sensor_id(lookup, match.level, product, sensor),
+        mask_clouds=lookup["mask_clouds"],
+    )
 
     def _call(ee):
-        prepared = _median(ee, feature["geometry"], day, window, cloud, match.level)
+        prepared = _median(ee, feature["geometry"], day, window, cloud, chosen)
         extra = compute(ee, prepared)
         if not isinstance(extra, dict):
             extra = {}
@@ -242,20 +222,22 @@ def run_for(ctx, *, code, date, window_days, max_cloud, compute):
     return match, feature, extra
 
 
-def _median(ee, geometry, day, window, cloud, level):
-    sensor = sensor_for(level)
+def _median(ee, geometry, day, window, cloud, sensor):
     geom = ee.Geometry(geometry)
     start = (day - timedelta(days=window)).isoformat()
     end = (day + timedelta(days=window + 1)).isoformat()
     crs = None
     clip_geom = geom
-    if sensor["id"] == "sentinel2":
-        collection = _sentinel2(ee, geom, start, end, cloud)
-    elif sensor["id"] == "landsat":
-        collection = _landsat(ee, geom, start, end, cloud)
-    else:
+    kind = sensor["optical"]
+    if kind == "sentinel2":
+        collection = _sentinel2(ee, geom, start, end, cloud, sensor)
+    elif kind == "landsat":
+        collection = _landsat(ee, geom, start, end, cloud, sensor)
+    elif kind == "modis":
         crs, clip_geom = _modis_region(ee, geom)
-        collection = _modis(ee, clip_geom, start, end)
+        collection = _modis(ee, clip_geom, start, end, sensor)
+    else:
+        raise ToolError(f"No imagery loader for {sensor['label']}.")
     count = int(collection.size().getInfo() or 0)
     if count == 0:
         raise ToolError(_empty_message(sensor, start, end, cloud))
@@ -335,6 +317,8 @@ def _pretty_sensor(value):
         "SENTINEL-2A": "Sentinel-2A",
         "SENTINEL-2B": "Sentinel-2B",
         "SENTINEL-2C": "Sentinel-2C",
+        "LANDSAT_5": "Landsat 5",
+        "LANDSAT_7": "Landsat 7",
         "LANDSAT_8": "Landsat 8",
         "LANDSAT_9": "Landsat 9",
         "MODIS_TERRA": "MODIS Terra",
@@ -343,22 +327,15 @@ def _pretty_sensor(value):
 
 
 def _empty_message(sensor, start, end, cloud):
-    if sensor["id"] == "sentinel2":
-        return (
-            f"No Sentinel-2 scenes between {start} and {end} "
+    if sensor["uses_scene_cloud"]:
+        lead = (
+            f"No {sensor['label']} scenes between {start} and {end} "
             f"with cloud cover at or below {cloud}%. "
-            "Sentinel-2 surface reflectance starts in 2017. Ask for a different date."
         )
-    if sensor["id"] == "landsat":
-        return (
-            f"No Landsat 8/9 scenes between {start} and {end} "
-            f"with cloud cover at or below {cloud}%. "
-            "Landsat 8 starts in 2013. Ask for a different date."
-        )
-    return (
-        f"No MODIS 8-day composites between {start} and {end}. "
-        "MODIS surface reflectance starts in 2000. Ask for a different date."
-    )
+    else:
+        noun = sensor["scene_noun"].replace("(s)", "s")
+        lead = f"No {noun} between {start} and {end}. "
+    return lead + sensor["empty"]
 
 
 def _valid_reflectance(ee, image):
@@ -366,19 +343,19 @@ def _valid_reflectance(ee, image):
     return image.updateMask(valid)
 
 
-def _sentinel2(ee, geom, start, end, cloud):
+def _sentinel2(ee, geom, start, end, cloud, sensor):
+    mask_clouds = sensor["mask_clouds"]
+
     def prep(image):
-        scl = image.select("SCL")
-        bad = (
-            scl.eq(0).Or(scl.eq(1)).Or(scl.eq(3))
-            .Or(scl.eq(8)).Or(scl.eq(9)).Or(scl.eq(10))
-        )
-        scaled = (
-            image.select(["B2", "B3", "B4", "B8", "B11", "B12"])
-            .multiply(0.0001)
-            .rename(BANDS)
-        )
-        return _valid_reflectance(ee, scaled.updateMask(bad.Not())).set({
+        scaled = image.select(sensor["bands"]).multiply(0.0001).rename(BANDS)
+        if mask_clouds:
+            scl = image.select("SCL")
+            bad = (
+                scl.eq(0).Or(scl.eq(1)).Or(scl.eq(3))
+                .Or(scl.eq(8)).Or(scl.eq(9)).Or(scl.eq(10))
+            )
+            scaled = scaled.updateMask(bad.Not())
+        return _valid_reflectance(ee, scaled).set({
             "ocg_date": ee.Date(image.get("system:time_start")).format("YYYY-MM-dd"),
             "ocg_asset": image.get("PRODUCT_ID"),
             "ocg_sensor": image.get("SPACECRAFT_NAME"),
@@ -387,7 +364,7 @@ def _sentinel2(ee, geom, start, end, cloud):
         })
 
     return (
-        ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+        ee.ImageCollection(sensor["collections"][0])
         .filterBounds(geom)
         .filterDate(start, end)
         .filter(ee.Filter.lte("CLOUDY_PIXEL_PERCENTAGE", cloud))
@@ -395,22 +372,26 @@ def _sentinel2(ee, geom, start, end, cloud):
     )
 
 
-def _landsat(ee, geom, start, end, cloud):
+def _landsat(ee, geom, start, end, cloud, sensor):
+    mask_clouds = sensor["mask_clouds"]
+
     def prep(image):
-        qa = image.select("QA_PIXEL")
-        bad = (
-            qa.bitwiseAnd(1 << 1).neq(0)
-            .Or(qa.bitwiseAnd(1 << 2).neq(0))
-            .Or(qa.bitwiseAnd(1 << 3).neq(0))
-            .Or(qa.bitwiseAnd(1 << 4).neq(0))
-        )
         scaled = (
-            image.select(["SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7"])
+            image.select(sensor["bands"])
             .multiply(0.0000275)
             .add(-0.2)
             .rename(BANDS)
         )
-        return _valid_reflectance(ee, scaled.updateMask(bad.Not())).set({
+        if mask_clouds:
+            qa = image.select("QA_PIXEL")
+            bad = (
+                qa.bitwiseAnd(1 << 1).neq(0)
+                .Or(qa.bitwiseAnd(1 << 2).neq(0))
+                .Or(qa.bitwiseAnd(1 << 3).neq(0))
+                .Or(qa.bitwiseAnd(1 << 4).neq(0))
+            )
+            scaled = scaled.updateMask(bad.Not())
+        return _valid_reflectance(ee, scaled).set({
             "ocg_date": image.get("DATE_ACQUIRED"),
             "ocg_asset": image.get("LANDSAT_PRODUCT_ID"),
             "ocg_sensor": image.get("SPACECRAFT_ID"),
@@ -418,11 +399,12 @@ def _landsat(ee, geom, start, end, cloud):
             "ocg_cloud": image.get("CLOUD_COVER"),
         })
 
-    landsat8 = ee.ImageCollection("LANDSAT/LC08/C02/T1_L2")
-    landsat9 = ee.ImageCollection("LANDSAT/LC09/C02/T1_L2")
+    merged = None
+    for collection_id in sensor["collections"]:
+        part = ee.ImageCollection(collection_id)
+        merged = part if merged is None else merged.merge(part)
     return (
-        landsat8.merge(landsat9)
-        .filterBounds(geom)
+        merged.filterBounds(geom)
         .filterDate(start, end)
         .filter(ee.Filter.lte("CLOUD_COVER", cloud))
         .map(prep)
@@ -448,26 +430,19 @@ def _modis_region(ee, geom):
     return projection, region
 
 
-def _modis(ee, geom, start, end):
+def _modis(ee, geom, start, end, sensor):
+    mask_clouds = sensor["mask_clouds"]
+
     def prep(image, sensor_name):
-        qa = image.select("StateQA")
-        cloud_state = qa.bitwiseAnd(3)
-        shadow = qa.rightShift(2).bitwiseAnd(1)
-        cirrus = qa.rightShift(8).bitwiseAnd(3)
-        bad = cloud_state.eq(1).Or(cloud_state.eq(3)).Or(shadow.neq(0)).Or(cirrus.eq(3))
-        scaled = (
-            image.select([
-                "sur_refl_b03",
-                "sur_refl_b04",
-                "sur_refl_b01",
-                "sur_refl_b02",
-                "sur_refl_b06",
-                "sur_refl_b07",
-            ])
-            .multiply(0.0001)
-            .rename(BANDS)
-        )
-        stamped = _valid_reflectance(ee, scaled.updateMask(bad.Not()))
+        scaled = image.select(sensor["bands"]).multiply(0.0001).rename(BANDS)
+        if mask_clouds:
+            qa = image.select("StateQA")
+            cloud_state = qa.bitwiseAnd(3)
+            shadow = qa.rightShift(2).bitwiseAnd(1)
+            cirrus = qa.rightShift(8).bitwiseAnd(3)
+            bad = cloud_state.eq(1).Or(cloud_state.eq(3)).Or(shadow.neq(0)).Or(cirrus.eq(3))
+            scaled = scaled.updateMask(bad.Not())
+        stamped = _valid_reflectance(ee, scaled)
         return stamped.set({
             "ocg_date": ee.Date(image.get("system:time_start")).format("YYYY-MM-dd"),
             "ocg_asset": image.id(),
@@ -489,6 +464,5 @@ def _modis(ee, geom, start, end):
             .map(wrap)
         )
 
-    return load("MODIS/061/MOD09A1", terra).merge(
-        load("MODIS/061/MYD09A1", aqua)
-    )
+    terra_id, aqua_id = sensor["collections"]
+    return load(terra_id, terra).merge(load(aqua_id, aqua))

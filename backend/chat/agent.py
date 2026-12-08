@@ -24,12 +24,14 @@ Rules:
 - Use resolve_boundary for any place. Never invent coordinates, names, or codes.
 - Pass level when the user states one (barangay, municipality, city, province, region). City means municipality.
 - Pass parent when the user names the city, municipality, or province a place sits in.
-- If resolve_boundary returns more than one match, the chat shows a button for each place. Stop. Do not pick one. Do not call ask_user for that choice. Do not call compute_index or compute_composite yet.
+- If resolve_boundary returns more than one match, the chat shows a button for each place. Stop. Do not pick one. Do not call ask_user for that choice. Do not call compute_index, compute_composite, or map_flood yet.
 - Indices are ndvi, evi, savi, and ndmi. Call compute_index. Composites are rgb, false_color, agriculture, and geology. Call compute_composite. rgb is true color. false_color is near-infrared, red, and green.
+- Flood, Sentinel-1, SAR, or backscatter requests call map_flood after resolve_boundary. It works at every admin level. Do not use compute_index or compute_composite for a flood. Do not ask the user to choose a sensor, an orbit, or a polarization.
+- map_flood needs a flood date (after_date) and a dry reference date (before_date). Pass a date only when the user supplied it, and leave the other empty. If map_flood shows a date picker, stop and wait. Do not guess either date.
 - If the user wants an index or a composite and did not give a date, call ask_user with kind date. Do not guess a date. Do not ask for it in prose.
 - Use ask_user for any other question that needs a choice, a yes or no, or a single number. The chat draws the control. After ask_user, stop and wait.
-- Call compute_index or compute_composite only with a code resolve_boundary returned in this turn and a date the user supplied.
-- Do not ask the user to pick Sentinel-2, Landsat, or MODIS. The tool chooses the sensor from the boundary level.
+- Call compute_index, compute_composite, or map_flood only with a code resolve_boundary returned in this turn. An index or a composite also needs a date the user supplied.
+- The account chooses the satellite for each level, separately for an index and for a composite, and it sets the cloud-cover limit and the cloud mask. Do not ask the user to pick a satellite. Pass sensor only when they name one. Pass max_cloud only when they name a cloud percentage. Otherwise leave both unset. Flood mapping always uses Sentinel-1. The account sets the backscatter threshold. Pass difference_threshold only when the user names a number. Otherwise leave it unset.
 - The map updates from the tools. Do not paste tile URLs or codes.
 - Write plain sentences. No markdown, no bullet lists, no tables.
 - If a tool returns an error, say what went wrong and what the user can do next.
@@ -46,6 +48,7 @@ def run_agent(
     gee_refresh_token,
     gee_project,
     gee_service_account="",
+    lookup=None,
 ):
     llm = build_model(provider, model, api_key, base_url)
     specs = all_tools()
@@ -54,6 +57,7 @@ def run_agent(
         gee_refresh_token=gee_refresh_token or "",
         gee_project=gee_project or "",
         gee_service_account=gee_service_account or "",
+        lookup=lookup,
     )
     system = (
         _SYSTEM

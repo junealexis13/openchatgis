@@ -1,0 +1,23 @@
+{% extends "auth_layout.html" %}
+{% block title %}Sign in{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block lead %}Use the email and password for this account.{% endblock %}
+{% block form %}
+<form id="auth-form">
+  <label>Email
+    <input id="auth-email" type="email" autocomplete="username" required>
+  </label>
+  <label>Password
+    <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required>
+  </label>
+  <p id="auth-message" class="message" role="status" hidden></p>
+  <div class="actions">
+    <button type="submit" id="auth-submit" class="primary">Sign in</button>
+  </div>
+</form>
+{% endblock %}
+{% block foot %}
+<a href="/sign-up">Create an account</a>
+· <a href="/">Back to the map</a>
+{% endblock %}
+{% block script %}/static/js/auth-page.js?v=2{% endblock %}

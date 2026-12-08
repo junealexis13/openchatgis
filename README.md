@@ -43,7 +43,7 @@ A request may be phrased in the following manner: `NDVI of Barangay San Antonio,
 
 The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance `2024-03-15`, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.
 
-At barangay level the source is Sentinel-2 at 10 m. At municipality level the source is Landsat 8/9 at 30 m. At province or region level the source is MODIS at 500 m.
+At barangay level the source is Sentinel-2 at 10 m. At municipality level the source is Landsat 8/9 at 30 m. At province or region level the source is MODIS at 500 m. Flood extent uses Sentinel-1 at 10 m for every administrative level and requires a flood date together with a dry reference date.
 
 ## 4. Boundary files
 
@@ -56,7 +56,7 @@ The application will still start in the event that the folder contains no files.
 - `backend/static/js/` — the page, the chat, the map, and settings
 - `backend/chat/agent.py` — the tool-calling loop
 - `backend/llm/providers.py` — OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL
-- `backend/gis_tools/` — boundary lookup, the grouped index and composite tools, and the registry
+- `backend/gis_tools/` — boundary lookup, the grouped index and composite tools, Sentinel-1 flood mapping, and the registry
 - `backend/gee/` — Google sign-in and Earth Engine credentials
 - `GET /api/tools` and `POST /api/tools/<name>` — the same tools exposed over HTTP
 - `/mcp` — the same tools exposed over MCP

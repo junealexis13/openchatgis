@@ -1,8 +1,8 @@
 """True color, false color, agriculture, and geology composites.
 
-One tool covers every composite. The sensor comes from the boundary level:
-Sentinel-2 for a barangay, Landsat 8/9 for a municipality, MODIS for a
-province or region. Bands are already reflectance from 0 to 1.
+One tool covers every composite. The satellite comes from the account
+default for that boundary level, unless the user named one. Bands are
+already reflectance from 0 to 1.
 """
 
 from typing import Literal
@@ -70,9 +70,23 @@ class CompositeArgs(BaseModel):
         default=20,
         description="Days before and after the date to search for scenes.",
     )
-    max_cloud: int = Field(
-        default=20,
-        description="Maximum scene cloud percentage, 0 to 100. MODIS uses its state flags instead.",
+    max_cloud: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description=(
+            "Set only when the user names a cloud percentage from 0 to 100. "
+            "Leave unset to use the account default. MODIS does not filter scenes by this percentage."
+        ),
+    )
+    sensor: str = Field(
+        default="",
+        description=(
+            "Set only when the user names a satellite in this conversation. "
+            "Leave empty to use the account default for this boundary level. "
+            "A barangay can use Sentinel-2, Landsat 8/9, Landsat 5/7, or MODIS. "
+            "A municipality, province, or region can use Landsat 8/9, Landsat 5/7, or MODIS."
+        ),
     )
 
     @field_validator("date", mode="before")
@@ -80,6 +94,22 @@ class CompositeArgs(BaseModel):
     def _blank_date(cls, value):
         if value is None:
             return ""
+        return value
+
+    @field_validator("sensor", mode="before")
+    @classmethod
+    def _blank_sensor(cls, value):
+        if value is None:
+            return ""
+        return str(value).strip()
+
+    @field_validator("max_cloud", mode="before")
+    @classmethod
+    def _blank_cloud(cls, value):
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool):
+            raise ValueError("max_cloud must be a percentage from 0 to 100")
         return value
 
     @field_validator("composite", mode="before")
@@ -113,6 +143,8 @@ def _run(args, ctx):
         date=args.date,
         window_days=args.window_days,
         max_cloud=args.max_cloud,
+        sensor=args.sensor,
+        product="composite",
         compute=compute,
     )
     prepared = extra["prepared"]
@@ -154,8 +186,8 @@ register(
             "Build one color composite for a boundary code and show it on the map. "
             "composite is rgb (true color), false_color (near-infrared, red, green), "
             "agriculture (SWIR, near-infrared, blue), or geology (SWIR2, SWIR1, blue). "
-            "Barangay uses Sentinel-2 at 10 m. Municipality uses Landsat 8/9 at 30 m. "
-            "Province and region use MODIS at 500 m. "
+            "The satellite, cloud-cover limit, and cloud mask come from the account "
+            "for this boundary level. Pass sensor or max_cloud only when the user names them. "
             "Requires a date the user supplied. Do not call this until resolve_boundary "
             "has returned one chosen code. Do not guess a date or a code."
         ),

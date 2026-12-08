@@ -7,6 +7,7 @@ const TOOL_LABELS = {
   resolve_boundary: { start: "looking up boundary", done: "boundary lookup finished" },
   compute_index: { start: "computing index", done: "index ready" },
   compute_composite: { start: "building composite", done: "composite ready" },
+  map_flood: { start: "mapping flood", done: "flood map ready" },
   ask_user: { start: "asking", done: "asked" },
 };
 

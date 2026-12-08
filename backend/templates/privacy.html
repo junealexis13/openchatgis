@@ -3,63 +3,64 @@
 {% block kicker %}Privacy policy{% endblock %}
 {% block heading %}Privacy policy{% endblock %}
 {% block body %}
-<p>openchatgis is open-source software consisting of a chat window placed beneath a map canvas. The application does not create an openchatgis account. A language-model API key is supplied by the visitor and, where imagery is required, a Google Earth Engine credential is likewise supplied. The present instrument sets out the manner in which that information is handled on this deployment.</p>
-<p>The operator is the person who deployed this copy. The author of the project is June Alexis. Correspondence for this deployment may be addressed to {{ contact }}.</p>
-<p>In the event that the source is downloaded and run independently, the person who runs that copy becomes the operator of the same. The said operator is expected to review this page, to set a contact that the operator actually reads, and to publish the page on the host before the copy is offered to any other person.</p>
+<p>Hi user! Thank you for using openChatGIS. This page should explain how this app handle informations. If you want to reach out, write to my email at <a href="mailto:junealexis.santos13@gmail.com">junealexis.santos13@gmail.com</a>.</p>
+<p>If you download the source and run a copy of your own, that copy is yours to look after. Read this page, put a contact you actually read, and publish your own page before you offer that copy to anyone else.</p>
 
-<h2>1. Information retained in the browser</h2>
-<p>The application stores the following in this browser, and the same remains there until site data is cleared or until the clear controls in Settings are used:</p>
+<h2>1. Your account</h2>
+<p>When you sign up, this app will ask for your name, your organization, your role, your email, and a password. You may also leave a short note about why you are here. Supabase keeps that account. This app does not send a confirmation email, and it does not keep a copy of your password. The cloud-cover limit, the cloud mask, the backscatter threshold, and the satellite chosen for each administrative level are saved with the account.</p>
+
+<h2>2. What stays in your browser</h2>
+<p>These stay in this browser until you clear them, or until you use the clear controls in Settings:</p>
 <ul>
-  <li>The language-model provider, the model, the optional base URL, and the API key.</li>
-  <li>The chat transcripts.</li>
-  <li>Either a Google Earth Engine refresh token or a service-account JSON key, together with the Cloud project id that is typed.</li>
+  <li>The model you chose, and your API key.</li>
+  <li>Your chats.</li>
+  <li>Your Earth Engine connection, and the Cloud project id you type.</li>
 </ul>
-<p>A short-lived value is kept in session storage only for the time required to complete Google sign-in. The homepage likewise sets a CSRF cookie so that the browser may communicate with this application. The said cookie is not an account, and it is not used to follow a visitor across other sites.</p>
+<p>While you are connecting Google, a short-lived value stays in the browser until that sign-in finishes. After you sign in here, the site keeps a session cookie so it knows it is you. That cookie is only for this site. This app does not use it to follow you anywhere else.</p>
 
-<h2>2. Information received by the server</h2>
-<p>When a chat message is sent, the browser transmits the conversation, the API key, and the Earth Engine credential that was connected. The server applies these to that request: it calls the model that was chosen and, where the request requires imagery, it calls Earth Engine. The key, the refresh token, the service-account key, and the chat are not written to a database. This application has no database.</p>
-<p>The said values reside in the memory of the server while the request is being handled. Error text is scrubbed of them before the application writes the error to the log. A reverse proxy, or the machine host placed in front of the application, may still record requests where the operator has configured it to do so. This application does not itself perform that recording.</p>
-<p>The same tools may be called through the HTTP and MCP endpoints of this deployment. A client that calls them sends the same kind of credential in the request. The server does not store that credential.</p>
+<h2>3. What this app receives</h2>
+<p>When you send a message, your browser sends the conversation, your API key, and the Earth Engine credential you connected. This app uses them for that request, and it does not save them. Your email, your password, and what you entered at sign-up go to Supabase, which stores the account. This app keeps the session in the cookie. It does not keep the password or those details.</p>
+<p>A request sits in memory only while it is being handled. This app takes keys and credentials out of error messages before anything is written down. A machine in front of the site may still keep a record of requests if someone set it up to do that. This app does not turn that on.</p>
 
-<h2>3. Google user data</h2>
-<p>The act of connecting a Google account sends the visitor to Google, and Google performs the authentication. This server then exchanges Google's one-time code for a refresh token, using the OAuth client of this deployment, and returns that refresh token to the browser. The server does not keep the token.</p>
-<p>The consent screen asks for the Earth Engine scope and the Cloud Platform scope. This deployment uses that access to run the index or the composite that was requested, on the Cloud project id that was entered, and to return the result and the map tiles to the browser. The deployment does not use Google user data to sell information, to serve advertisements, to read electronic mail, or to manage Cloud resources that are unrelated to the request.</p>
-<p>Google user data is used only to provide the map and the computation that were requested. It is not sold. It is not used for advertising. Persons operating the service do not read it, except where a reading is required in order to remedy a security incident, to comply with law, or to answer an explicit request of the visitor. A service-account key, where one is pasted, is used in the same manner: for the Earth Engine call that was asked for, on the project of that key, and it is not stored on the server.</p>
+<h2>4. Google</h2>
+<p>Connecting a Google account sends you to Google, and Google is the one that signs you in. This app then receives a token so it can ask Earth Engine on your behalf, and that token goes back to your browser. This app does not keep it.</p>
+<p>Google asks you to allow Earth Engine and Cloud Platform access. This app uses that only to make the map you asked for, on the Cloud project you entered, and to send the result back to your browser. This app does not sell your Google data. It does not use it for advertising. It does not read your mail, and it does not touch Cloud resources that have nothing to do with your request.</p>
+<p>This app does not read Google user data, except where it has to in order to deal with a security problem, to follow the law, or to answer something you explicitly asked to be looked at. If you paste a service-account key instead, this app uses it the same way, for the request you made, and it does not store it.</p>
 
-<h2>4. Other services</h2>
-<p>The browser and this server also communicate with the following services:</p>
+<h2>5. Other services your use reaches</h2>
 <ul>
-  <li>The model provider selected in Settings. The provider may be OpenAI, Anthropic, xAI, Google, OpenRouter, or a base URL that is typed. The prompts, and the conversation required to answer them, are sent there with the API key of the visitor. Charges and retention are matters between the visitor and that provider. The model does not receive the Earth Engine refresh token or the service-account key.</li>
-  <li>Google Earth Engine, where an index or a composite is requested. The computation runs with the credential of the visitor on the Cloud project of the visitor. The browser then loads the resulting tiles from Google.</li>
-  <li>OpenStreetMap, for the basemap. The browser requests those tiles directly, and OpenStreetMap therefore receives the IP address of the visitor.</li>
-  <li>The hosts from which the page loads the font, Leaflet, and Tailwind for the interface. Those hosts receive the IP address of the visitor.</li>
+  <li>The model provider you pick in Settings. That may be OpenAI, Anthropic, xAI, Google, OpenRouter, or an address you type. What you write is sent there with your API key. What they charge, and what they keep, is between you and them. They do not receive your Earth Engine credential.</li>
+  <li>Google Earth Engine, when you ask for a map image. The work runs with your credential, on your Cloud project. Your browser then loads the picture from Google.</li>
+  <li>OpenStreetMap, for the background map. Your browser asks for those tiles directly, so OpenStreetMap sees your IP address.</li>
+  <li>The hosts that provide the typeface and the page styling. They see your IP address.</li>
+  <li>Supabase, when you create an account, sign in, or save lookup defaults. Your email, your password, the details from sign-up, and those lookup defaults go there. Supabase stores the account and gives you a session.</li>
 </ul>
-<p>Place names that are typed are looked up in boundary files kept on the server, and they form part of the chat sent to the model provider. The polygon produced by the lookup and drawn on the map is not sent back into the model prompt.</p>
+<p>A place name you type is looked up in files this app keeps on the server, and it is part of the chat sent to the model.</p>
 
-<h2>5. Acts which this deployment does not perform</h2>
+<h2>6. What this app does not do</h2>
 <ul>
-  <li>It does not create an openchatgis account, and it does not ask for a password.</li>
+  <li>It does not keep your password.</li>
   <li>It does not sell personal information.</li>
-  <li>It does not include an advertising product or an analytics product.</li>
-  <li>It does not keep a copy of the API key, the refresh token, or the service-account key after the request has finished.</li>
+  <li>It does not run advertising or analytics on this site.</li>
+  <li>It does not keep your API key or your Earth Engine credential after the request is finished.</li>
 </ul>
 
-<h2>6. Period of retention</h2>
-<p>Information placed in browser storage remains until the visitor deletes it. The server keeps a request in memory only while the request is being handled. Redacted error lines may remain in the logs of the host for as long as the operator retains those logs.</p>
+<h2>7. How long it stays</h2>
+<p>What you leave in the browser stays until you delete it. This app holds a request in memory only while it is answering it. A short error note, with the secrets removed, may remain in the logs of the machine that hosts the site for as long as those logs are kept.</p>
 
-<h2>7. Choices available to the visitor</h2>
-<p>Earth Engine may be disconnected in Settings. The service-account key may be cleared. The API key may be changed or removed. Chats may be deleted. Clearing the data of this site in the browser removes what was stored locally. A Google grant may also be withdrawn from the permissions of the Google Account.</p>
-<p>A key or a Cloud project shall be connected only where the visitor is allowed to use it. Any person who can open this browser profile can use what is stored in it.</p>
+<h2>8. What you can do</h2>
+<p>You can sign out. That ends the session in this browser. If you want the account deleted, write to the email above. In Settings you can change the lookup defaults saved on the account, disconnect Earth Engine, clear a service-account key, and change or remove your API key. You can delete chats. Clearing this site's data in your browser removes what was stored there. You can also take back the Google permission from your Google Account.</p>
+<p>Please connect a key or a Cloud project only if you are allowed to use it. Anyone who can open this browser can use what is stored in it.</p>
 
-<h2>8. Children</h2>
-<p>This service is not directed at children. A language-model account and an Earth Engine account are available only under the rules of those companies.</p>
+<h2>9. Children</h2>
+<p>This site is not meant for children. Accounts with a model provider or with Earth Engine follow the rules of those companies.</p>
 
-<h2>9. Where the operator is in the Philippines</h2>
-<p>Personal information handled by an operator in the Philippines is handled under the Data Privacy Act of 2012 (Republic Act No. 10173). The operator of this deployment is the personal information controller for information that this copy processes.</p>
+<h2>10. The Philippines</h2>
+<p>Where the person running this app is in the Philippines, personal information is handled under the Data Privacy Act of 2012 (Republic Act No. 10173). That person is the personal information controller for information this app processes.</p>
 
-<h2>10. Public repository</h2>
-<p>The source of the software is published at <a href="{{ source_url }}">{{ source_url }}</a>. The repository holds the program. It is not an account of the visitor, and it is not the place in which a key or a token is stored. The terms of use of this running copy are set out at <a href="/terms">/terms</a> and are separate from any license that governs the copying of the source.</p>
+<h2>11. The source code</h2>
+<p>The program is published at <a href="{{ source_url }}">{{ source_url }}</a>. That repository is not your account, and it is not where a key is stored. How you may use this site is set out at <a href="/terms">/terms</a>. That is separate from any license that covers copying the source.</p>
 
-<h2>11. Changes to this instrument</h2>
-<p>Where this page is changed, the effective date at the top shall be changed with it. The page then in force is the one at <a href="/privacy">/privacy</a> on this host.</p>
+<h2>12. If this page changes</h2>
+<p>If this page changes, the date at the top will change with it. The page that applies is the one at <a href="/privacy">/privacy</a>.</p>
 {% endblock %}

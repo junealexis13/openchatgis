@@ -24,6 +24,7 @@ class ToolContext:
     gee_refresh_token: str = ""
     gee_project: str = ""
     gee_service_account: str = ""
+    lookup: dict | None = None
 
 
 @dataclass

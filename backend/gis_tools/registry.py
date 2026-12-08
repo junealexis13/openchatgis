@@ -24,6 +24,7 @@ def ensure():
     from gis_tools import boundary_lookup  # noqa: F401
     from gis_tools import indices  # noqa: F401
     from gis_tools import composites  # noqa: F401
+    from gis_tools import flood  # noqa: F401
 
 
 def all_tools():

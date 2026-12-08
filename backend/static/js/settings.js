@@ -1,3 +1,5 @@
+import { getLookup, saveLookup } from "./api.js?v=7";
+
 const SETTINGS_KEY = "openchatgis.settings";
 const GEE_TOKEN_KEY = "openchatgis.geeRefreshToken";
 const GEE_SA_KEY = "openchatgis.geeServiceAccount";
@@ -339,6 +341,128 @@ export function initSettings(providers) {
       return { raw: "", info: null, error: err.message || "Saved key could not be read." };
     }
   }
+
+  const lookupCloud = document.getElementById("lookup-cloud");
+  const lookupMask = document.getElementById("lookup-mask");
+  const lookupBackscatter = document.getElementById("lookup-backscatter");
+  const lookupSources = document.getElementById("lookup-sources");
+  const lookupSave = document.getElementById("lookup-save");
+  const lookupFields = document.getElementById("lookup-fields");
+  const lookupNote = document.getElementById("lookup-note");
+  const lookupMessage = document.getElementById("lookup-message");
+
+  function initLookup() {
+    if (!lookupCloud || !lookupBackscatter || !lookupSources || !lookupSave) return;
+    lookupSave.addEventListener("click", saveLookupForm);
+    loadLookupForm();
+  }
+
+  async function loadLookupForm() {
+    try {
+      const payload = await getLookup();
+      paintLookup(payload.lookup, payload.catalog, payload.signed_in);
+      showLookupMessage("");
+    } catch (err) {
+      showLookupMessage(err.message || "Could not load lookup defaults.");
+      if (lookupFields) lookupFields.disabled = true;
+    }
+  }
+
+  function paintLookup(lookup, catalog, signedIn) {
+    if (!lookup || !catalog) return;
+    lookupCloud.value = String(lookup.cloud_cover ?? 20);
+    lookupMask.checked = lookup.mask_clouds !== false;
+    lookupBackscatter.value = String(lookup.backscatter_threshold ?? -0.17);
+    lookupSources.replaceChildren();
+    for (const level of catalog.levels || []) {
+      const block = document.createElement("div");
+      block.className = "mb-3";
+      const heading = document.createElement("p");
+      heading.className = "text-sm font-semibold mb-1";
+      heading.textContent = level.label;
+      block.append(heading);
+      for (const product of catalog.products || []) {
+        const label = document.createElement("label");
+        label.className = "block mb-2";
+        label.append(document.createTextNode(product.label));
+        const select = document.createElement("select");
+        select.className = "block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded";
+        select.dataset.level = level.id;
+        select.dataset.product = product.id;
+        for (const sensor of catalog.sensors || []) {
+          if (!(sensor.levels || []).includes(level.id)) continue;
+          const option = document.createElement("option");
+          option.value = sensor.id;
+          option.textContent = `${sensor.label} · ${sensor.pixel_m} m`;
+          select.append(option);
+        }
+        const chosen = lookup.sources?.[product.id]?.[level.id];
+        if (chosen && [...select.options].some((option) => option.value === chosen)) {
+          select.value = chosen;
+        }
+        label.append(select);
+        block.append(label);
+      }
+      lookupSources.append(block);
+    }
+    const locked = !signedIn;
+    if (lookupFields) lookupFields.disabled = locked;
+    if (lookupNote) {
+      lookupNote.textContent = locked
+        ? "Sign in to keep these on the account."
+        : "Saved on this account. Indices and composites can use different collections. Flood mapping uses the backscatter threshold.";
+    }
+  }
+
+  async function saveLookupForm() {
+    const raw = String(lookupCloud.value ?? "").trim();
+    const cloud = Number(raw);
+    if (!raw || !Number.isInteger(cloud) || cloud < 0 || cloud > 100) {
+      showLookupMessage("Use a cloud cover limit from 0 to 100.");
+      return;
+    }
+    const thresholdRaw = String(lookupBackscatter.value ?? "").trim();
+    const threshold = Number(thresholdRaw);
+    if (!thresholdRaw || !Number.isFinite(threshold) || threshold < -100 || threshold > 100) {
+      showLookupMessage("Use a backscatter threshold from -100 to 100, for example -0.17.");
+      return;
+    }
+    const sources = { index: {}, composite: {} };
+    for (const select of lookupSources.querySelectorAll("select")) {
+      const product = select.dataset.product;
+      const level = select.dataset.level;
+      if (!sources[product]) sources[product] = {};
+      sources[product][level] = select.value;
+    }
+    lookupSave.disabled = true;
+    try {
+      const saved = await saveLookup({
+        cloud_cover: cloud,
+        mask_clouds: lookupMask.checked,
+        backscatter_threshold: threshold,
+        sources,
+      });
+      if (saved) {
+        lookupCloud.value = String(saved.cloud_cover ?? cloud);
+        lookupMask.checked = saved.mask_clouds !== false;
+        lookupBackscatter.value = String(saved.backscatter_threshold ?? threshold);
+      }
+      showLookupMessage("");
+      showSavedToast("Lookup defaults saved on this account.");
+    } catch (err) {
+      showLookupMessage(err.message || "Could not save lookup defaults.");
+    } finally {
+      lookupSave.disabled = false;
+    }
+  }
+
+  function showLookupMessage(text) {
+    if (!lookupMessage) return;
+    lookupMessage.textContent = text || "";
+    lookupMessage.classList.toggle("hidden", !text);
+  }
+
+  initLookup();
 
   return {
     read() {

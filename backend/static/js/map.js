@@ -104,6 +104,13 @@ function showMetadata(metadata) {
     ["Date", metadata.date],
     ["Asset", metadata.asset],
   ];
+  if (metadata.source) rows.unshift(["Source", metadata.source]);
+  if (metadata.max_cloud != null && metadata.max_cloud !== "") {
+    rows.push(["Cloud limit", `${metadata.max_cloud}%`]);
+  }
+  if (typeof metadata.cloud_mask === "boolean") {
+    rows.push(["Cloud mask", metadata.cloud_mask ? "On" : "Off"]);
+  }
   if (Number(metadata.scene_count) > 1) rows.push(["Scenes", String(metadata.scene_count)]);
   for (const [label, value] of rows) {
     const row = document.createElement("div");

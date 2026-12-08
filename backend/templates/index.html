@@ -45,15 +45,21 @@
         <h2 id="welcome-title" class="font-title text-2xl font-bold leading-tight text-brass">Welcome to <strong>openChatGIS</strong></h2>
       </div>
       <!-- Personal message: edit the paragraph below. -->
-      <p class="text-muted leading-relaxed mb-4 text-justify">The present page is the point of entry to <strong class="text-paper">openChatGIS</strong>, a chat placed beneath a map, through which geographic commands may be issued to a language model. The interface has been prepared with the end view of reducing repetitive steps in ordinary GIS work, so that boundary lookup, spectral indices, and color composites may be requested from a single conversation.</p>
-      <p class="text-muted leading-relaxed mb-4 text-justify">It is worthy to note that the project remains under development. Certain behaviors may therefore fall short of what is expected, and further features are still to be added. Questions and observations may be addressed to the author.</p>
+      <p class="text-muted leading-relaxed mb-4 text-justify">Hello. Thank you for opening this. I made <strong class="text-paper">openChatGIS</strong> because I wanted a place that felt more like a conversation than a list of chores, and I hoped it might be useful to you too.</p>
+      <p class="text-muted leading-relaxed mb-4 text-justify">It is still unfinished, and some days it will show unexpected behavior and some bugs along the way. I am still adding to it. If something feels off, or if you simply want to say hello, I would like to hear from you.</p>
       <p class="text-paper mb-4"><b>June Alexis</b></p>
       <p class="text-xs text-muted mb-4 flex flex-wrap gap-x-4 gap-y-1">
         <a href="/privacy" class="underline hover:text-paper">Privacy</a>
         <a href="/terms" class="underline hover:text-paper">Terms</a>
         <a href="{{ source_url }}" class="underline hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
       </p>
-      <button type="button" id="welcome-close" class="px-3 py-1.5 bg-brass text-ink border border-brass rounded cursor-pointer">Continue</button>
+      {% if not signed_in %}
+      <div id="welcome-auth" class="flex flex-wrap gap-2 mb-4">
+        <a href="/sign-in" class="px-3 py-1.5 bg-brass text-ink border border-brass rounded">Sign in</a>
+        <a href="/sign-up" class="px-3 py-1.5 bg-raised text-paper border border-line rounded">Sign up</a>
+      </div>
+      {% endif %}
+      <button type="button" id="welcome-close" class="{% if not signed_in %}hidden {% endif %}px-3 py-1.5 bg-brass text-ink border border-brass rounded cursor-pointer">Continue</button>
     </div>
     </div>
   </div>
@@ -64,7 +70,7 @@
         <button type="button" id="about-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
       <div class="overflow-auto px-4 py-3 leading-relaxed text-justify text-paper space-y-4">
-        <p>The interface is arranged as a chat pane situated beneath the map canvas. The language model itself is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor is selected according to the administrative level of the unit being requested, wherein a barangay is taken from Sentinel-2, a municipality from Landsat 8/9, and a province or a region from MODIS.</p>
+        <p>An email and a password are required. Sign-up also asks for a name, an organization, and a role. The account is held by Supabase, and no confirmation email is sent. The interface is arranged as a chat pane situated beneath the map canvas. The language model itself is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor follows the default saved on the account for that administrative level. The cloud-cover limit, the cloud mask, and the backscatter threshold are saved with the account as well.</p>
         <p>The supported means of running the application is Docker. The image is built on Python 3.12. The <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.venv</code> present in this repository belongs to an earlier interpreter and is not the environment utilized by the container.</p>
 
         <section>
@@ -96,7 +102,7 @@ docker compose up --build</pre>
           <h3 class="text-sm font-semibold mb-1">Ask for an index or a composite</h3>
           <p>A request may be phrased in the following manner: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">NDVI of Barangay San Antonio, Makati</code></p>
           <p class="mt-2">The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance <code class="font-mono text-xs bg-ink text-paper px-1 rounded">2024-03-15</code>, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.</p>
-          <p class="mt-2">At barangay level the source is Sentinel-2 at 10 m. At municipality level the source is Landsat 8/9 at 30 m. At province or region level the source is MODIS at 500 m.</p>
+          <p class="mt-2">The source follows the account default for that level. The starting defaults are Sentinel-2 at 10 m for a barangay, Landsat 8/9 at 30 m for a municipality, and MODIS at 500 m for a province or a region. Flood extent uses Sentinel-1 at 10 m for every administrative level and requires a flood date together with a dry reference date.</p>
         </section>
 
         <section>
@@ -189,6 +195,8 @@ docker compose up --build</pre>
         <span class="font-title text-xl font-bold leading-none text-brass truncate">openchatgis</span>
       </span>
       <span id="setup-status" class="ml-auto text-muted text-xs whitespace-nowrap px-2 py-0.5 border border-line rounded-full bg-ink">No key · EE off</span>
+      <span id="account-label" class="{% if not signed_in %}hidden {% endif %}max-w-[10rem] truncate text-xs text-muted">{{ account_email }}</span>
+      <button type="button" id="account-signout" class="{% if not signed_in %}hidden {% endif %}shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer">Sign out</button>
       <nav class="hidden md:flex items-center gap-3 text-xs text-muted" aria-label="Site">
         <a href="/privacy" class="hover:text-paper">Privacy</a>
         <a href="/terms" class="hover:text-paper">Terms</a>
@@ -267,6 +275,27 @@ docker compose up --build</pre>
             </div>
           </div>
         </section>
+        <section class="p-3 border-b border-line">
+          <h2 class="text-sm font-semibold mb-2">Lookup</h2>
+          <p id="lookup-note" class="text-muted mb-2">Saved on this account.</p>
+          <p id="lookup-message" class="hidden text-clay mb-2"></p>
+          <fieldset id="lookup-fields" class="border-0 p-0 m-0 min-w-0 disabled:opacity-50">
+            <label class="block mb-3">Cloud cover limit (%)
+              <input id="lookup-cloud" type="number" min="0" max="100" step="1" inputmode="numeric" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
+            </label>
+            <p class="text-muted mb-3">Whole scenes cloudier than this are skipped. MODIS still uses its state flags.</p>
+            <label class="flex items-center gap-2 mb-3">
+              <input id="lookup-mask" type="checkbox">
+              Mask clouds, shadow, and cirrus
+            </label>
+            <label class="block mb-3">Backscatter threshold (dB)
+              <input id="lookup-backscatter" type="number" min="-100" max="100" step="0.01" inputmode="decimal" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
+            </label>
+            <p class="text-muted mb-3">Flood where the Sentinel-1 change, flood minus dry, is below this value. The default is -0.17.</p>
+            <div id="lookup-sources"></div>
+            <button type="button" id="lookup-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50">Save</button>
+          </fieldset>
+        </section>
       </div>
     </aside>
     <section id="canvas-pane" class="relative flex flex-col flex-1 min-h-[180px] bg-ink">
@@ -311,6 +340,6 @@ docker compose up --build</pre>
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=15"></script>
+  <script type="module" src="/static/js/app.js?v=23"></script>
 </body>
 </html>

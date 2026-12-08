@@ -1,8 +1,10 @@
-import { getProviders } from "./api.js?v=6";
+import { initAuth } from "./auth.js?v=6";
+import { getProviders } from "./api.js?v=7";
 import { initChat } from "./chat.js?v=9";
-import { initMap } from "./map.js?v=13";
-import { initSettings } from "./settings.js?v=8";
+import { initMap } from "./map.js?v=14";
+import { initSettings } from "./settings.js?v=10";
 
+initAuth();
 initWelcome();
 initAbout();
 
@@ -20,7 +22,10 @@ function initWelcome() {
   const welcome = document.getElementById("welcome");
   const close = document.getElementById("welcome-close");
   if (!welcome || !close) return;
-  const dismiss = () => welcome.classList.add("hidden");
+  const dismiss = () => {
+    if (close.classList.contains("hidden")) return;
+    welcome.classList.add("hidden");
+  };
   close.addEventListener("click", dismiss);
   welcome.addEventListener("click", (event) => {
     if (!event.target.closest("[data-welcome-card]")) dismiss();
@@ -28,7 +33,7 @@ function initWelcome() {
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !welcome.classList.contains("hidden")) dismiss();
   });
-  close.focus();
+  if (!close.classList.contains("hidden")) close.focus();
 }
 
 function initAbout() {

@@ -27,37 +27,67 @@ def _boundary(query: str, level: str = "", parent: str = "") -> str:
     return result.text
 
 
-def _index(index: str, code: str, date: str, window_days: int = 20, max_cloud: int = 20) -> str:
+def _index(
+    index: str,
+    code: str,
+    date: str,
+    window_days: int = 20,
+    max_cloud: int | None = None,
+    sensor: str = "",
+) -> str:
     """Compute NDVI, EVI, SAVI, or NDMI for a boundary code. Needs a YYYY-MM-DD date."""
-    result = call(
-        "compute_index",
-        {
-            "index": index,
-            "code": code,
-            "date": date,
-            "window_days": window_days,
-            "max_cloud": max_cloud,
-        },
-        ToolContext(),
-    )
+    args = {
+        "index": index,
+        "code": code,
+        "date": date,
+        "window_days": window_days,
+        "sensor": sensor,
+    }
+    if max_cloud is not None:
+        args["max_cloud"] = max_cloud
+    result = call("compute_index", args, ToolContext())
     return result.text
 
 
 def _composite(
-    composite: str, code: str, date: str, window_days: int = 20, max_cloud: int = 20
+    composite: str,
+    code: str,
+    date: str,
+    window_days: int = 20,
+    max_cloud: int | None = None,
+    sensor: str = "",
 ) -> str:
     """Build an RGB, false color, agriculture, or geology composite. Needs a YYYY-MM-DD date."""
-    result = call(
-        "compute_composite",
-        {
-            "composite": composite,
-            "code": code,
-            "date": date,
-            "window_days": window_days,
-            "max_cloud": max_cloud,
-        },
-        ToolContext(),
-    )
+    args = {
+        "composite": composite,
+        "code": code,
+        "date": date,
+        "window_days": window_days,
+        "sensor": sensor,
+    }
+    if max_cloud is not None:
+        args["max_cloud"] = max_cloud
+    result = call("compute_composite", args, ToolContext())
+    return result.text
+
+
+def _flood(
+    code: str,
+    after_date: str,
+    before_date: str,
+    window_days: int = 12,
+    difference_threshold: float | None = None,
+) -> str:
+    """Map Sentinel-1 flood extent for any admin level. Needs flood and dry reference dates."""
+    args = {
+        "code": code,
+        "after_date": after_date,
+        "before_date": before_date,
+        "window_days": window_days,
+    }
+    if difference_threshold is not None:
+        args["difference_threshold"] = difference_threshold
+    result = call("map_flood", args, ToolContext())
     return result.text
 
 
@@ -69,7 +99,8 @@ def _build():
             "openchatgis",
             instructions=(
                 "Philippines boundary lookup, spectral indices (NDVI, EVI, SAVI, NDMI), "
-                "and color composites (RGB, false color, agriculture, geology)."
+                "color composites (RGB, false color, agriculture, geology), "
+                "and Sentinel-1 flood extent at any admin level."
             ),
             stateless_http=True,
             json_response=True,
@@ -80,6 +111,7 @@ def _build():
     server.add_tool(_boundary, name="resolve_boundary", description=_boundary.__doc__)
     server.add_tool(_index, name="compute_index", description=_index.__doc__)
     server.add_tool(_composite, name="compute_composite", description=_composite.__doc__)
+    server.add_tool(_flood, name="map_flood", description=_flood.__doc__)
     return server
 
 

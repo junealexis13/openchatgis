@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{% endblock %} · openchatgis</title>
+  <link rel="icon" href="/static/image/openchatgislogo.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #141311;
+      --panel: #1c1b19;
+      --raised: #242320;
+      --line: #34322e;
+      --paper: #eceae4;
+      --muted: #9a958c;
+      --brass: #c4a574;
+      --clay: #e7a598;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--paper);
+      font: 16px/1.6 Manrope, ui-sans-serif, system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse 90% 42% at 50% -12%, rgba(196, 165, 116, 0.18), transparent 55%),
+        linear-gradient(180deg, #191816 0%, var(--ink) 28%);
+    }
+    a { color: var(--brass); }
+    .wrap { width: min(32rem, calc(100% - 32px)); margin: 0 auto; padding: 40px 0 64px; }
+    .sheet { background: var(--panel); border: 1px solid var(--line); }
+    .banner { height: 4px; background: linear-gradient(90deg, var(--brass), var(--clay) 42%, transparent 85%); }
+    .body { padding: 28px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 18px;
+      color: var(--brass);
+      text-decoration: none;
+      font-family: "EB Garamond", Georgia, serif;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .brand img { width: 40px; height: 40px; }
+    h1 {
+      margin: 0 0 8px;
+      font-family: "EB Garamond", Georgia, serif;
+      font-size: 2.4rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--brass);
+    }
+    .lead { margin: 0 0 18px; color: var(--muted); }
+    label { display: block; margin-bottom: 14px; }
+    input, select, textarea {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      padding: 8px 10px;
+      color: var(--paper);
+      background: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      font: inherit;
+    }
+    textarea { min-height: 5.5rem; resize: vertical; }
+    input[type="checkbox"] {
+      display: inline-block;
+      width: auto;
+      margin: 0.35rem 0 0;
+    }
+    .check {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 7px 12px;
+    }
+    button.primary { color: var(--ink); background: var(--brass); border: 1px solid var(--brass); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .message { margin: 0 0 14px; }
+    .message.clay { color: var(--clay); }
+    .message.muted { color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .foot { margin-top: 22px; color: var(--muted); font-size: 0.82rem; }
+    .foot a { color: var(--muted); }
+  </style>
+</head>
+<body data-configured="{% if configured %}1{% else %}0{% endif %}">
+  <div class="wrap">
+    <article class="sheet">
+      <div class="banner"></div>
+      <div class="body">
+        <a class="brand" href="/"><img src="/static/image/openchatgislogo.png" alt="" width="40" height="40">openchatgis</a>
+        <h1>{% block heading %}{% endblock %}</h1>
+        <p class="lead">{% block lead %}{% endblock %}</p>
+        {% block form %}{% endblock %}
+        <p class="foot">{% block foot %}{% endblock %}</p>
+      </div>
+    </article>
+  </div>
+  <script type="module" src="{% block script %}{% endblock %}"></script>
+</body>
+</html>

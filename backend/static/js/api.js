@@ -1,5 +1,30 @@
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
+export async function getLookup() {
+  const response = await fetch("/api/account/lookup");
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || "Could not load lookup defaults.");
+  }
+  return payload;
+}
+
+export async function saveLookup(lookup) {
+  const response = await fetch("/api/account/lookup", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify(lookup),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || "Could not save lookup defaults.");
+  }
+  return payload.lookup;
+}
+
 export async function getProviders() {
   const response = await fetch("/api/providers");
   if (!response.ok) {

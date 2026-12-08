@@ -60,7 +60,9 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
-WHITENOISE_USE_FINDERS = True
+# Finders serve the source file while the collected copy keeps an older size, and
+# the response then dies with a content-length error. init.sh collects static first.
+WHITENOISE_USE_FINDERS = DEBUG
 
 SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 SESSION_COOKIE_HTTPONLY = True

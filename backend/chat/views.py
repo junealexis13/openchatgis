@@ -10,10 +10,12 @@ import logging
 import os
 import threading
 
+from asgiref.sync import sync_to_async
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 
+from accounts.supabase_auth import ensure_session, lookup_for_session
 from chat.agent import run_agent
 from gee.credentials import secret_values, service_account_text
 from gis_tools.base import scrub
@@ -27,7 +29,16 @@ SOURCE_URL = "https://github.com/junealexis13/openchatgis"
 
 @ensure_csrf_cookie
 def index(request):
-    return render(request, "index.html", {"source_url": SOURCE_URL})
+    account = ensure_session(request)
+    return render(
+        request,
+        "index.html",
+        {
+            "source_url": SOURCE_URL,
+            "signed_in": account is not None,
+            "account_email": (account or {}).get("email", ""),
+        },
+    )
 
 
 def privacy_view(request):
@@ -55,6 +66,8 @@ def providers_view(request):
 async def chat_view(request):
     if request.method != "POST":
         return JsonResponse({"error": "POST only"}, status=405)
+    if await sync_to_async(ensure_session)(request) is None:
+        return JsonResponse({"error": "Sign in required."}, status=401)
     raw = request.body
     if len(raw) > _MAX_BODY:
         return JsonResponse({"error": "request too large"}, status=413)
@@ -79,6 +92,7 @@ async def chat_view(request):
         build_model(provider, model, api_key, base_url)
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
+    lookup = await sync_to_async(lookup_for_session)(request)
 
     async def generate():
         queue = asyncio.Queue()
@@ -95,6 +109,7 @@ async def chat_view(request):
                     gee_refresh_token=gee_token,
                     gee_project=gee_project,
                     gee_service_account=gee_sa,
+                    lookup=lookup,
                 ):
                     asyncio.run_coroutine_threadsafe(queue.put((event, data)), loop).result()
             except Exception as exc:

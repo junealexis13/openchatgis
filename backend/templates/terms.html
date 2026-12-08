@@ -3,37 +3,39 @@
 {% block kicker %}Terms of use{% endblock %}
 {% block heading %}Terms of use{% endblock %}
 {% block body %}
-<p>These terms govern the use of the running copy of openchatgis that is being visited. They do not license the source code. Where the repository includes an open-source license, that license is what governs the copying and the modification of the code. A person who runs a separate copy becomes the operator of that copy, and these terms then apply only where that operator offers the service under them.</p>
-<p>The operator is the person who deployed this copy. The author of the project is June Alexis. Correspondence for this deployment may be addressed to {{ contact }}.</p>
-<p>Use of this copy constitutes agreement to these terms. A person who does not agree shall not use the copy.</p>
+<p>Hello user!These terms are for this openChatGIS site. They are not a license for the source code. If the repository includes an open-source license, that license is what covers copying and changing the code.</p>
+<p>If you run a copy of your own, you are responsible for that copy. These terms apply there only if you choose to offer the service under them. If you want to reach me about this site, write to {{ contact }}.</p>
+<p>Using this site means you agree. If you do not agree, please do not use it.</p>
 
-<h2>1. Nature of the service</h2>
-<p>openchatgis is a chat window placed beneath a map. The visitor selects a language-model provider and supplies an API key of the visitor's own. The server uses that key for the request that is sent and does not save it. Boundary lookup uses the administrative-boundary files loaded by this deployment. Indices and color composites are obtained from Google Earth Engine after a Google account or a service account has been connected. The project remains under development. Answers, boundaries, and imagery may be wrong, and they may be unavailable.</p>
+<h2>1. What you are using</h2>
+<p>openChatGIS is a chat under a map. You choose a model and bring your own API key. I use that key for the message you send, and I do not save it. When you ask about a place, I look it up in the boundary files on this site. When you ask for a map image, it comes from Google Earth Engine after you connect a Google account or a service account.</p>
+<p>I am still building this. An answer, a boundary, or an image can be wrong, and it can be unavailable.</p>
 
-<h2>2. Accounts, keys, and charges</h2>
-<p>The visitor shall have the right to use every credential that is connected. The said credentials include the language-model API key, the Google account, the Cloud project id, and any service-account key.</p>
+<h2>2. Your account, your keys, and the bill</h2>
+<p>You sign in with an email and a password. Sign-up also asks for your name, your organization, your role, and, if you want, a short note about why you are here. Supabase holds those details with the account. I do not send a confirmation email, and I do not keep your password.</p>
+<p>Please use only credentials you are allowed to use. That includes your API key, your Google account, your Cloud project, and any service-account key.</p>
 <ul>
-  <li>Charges of the model are a matter between the visitor and the provider of the key that was entered.</li>
-  <li>Earth Engine and Google Cloud charges are a matter between the visitor and Google, on the project that was entered. This deployment does not sell Earth Engine quota, and it does not pay that bill.</li>
-  <li>The terms of Google, the terms of Earth Engine, and the terms of the model provider likewise apply to those parts.</li>
+  <li>What the model costs is between you and the provider of the key you entered.</li>
+  <li>What Earth Engine and Google Cloud cost is between you and Google, on the project you entered. I do not sell that access, and I do not pay that bill.</li>
+  <li>Google's terms, Earth Engine's terms, and your model provider's terms apply to those parts as well.</li>
 </ul>
-<p>A Google sign-in authorizes this deployment to request Earth Engine computations for the visitor. It does not confer Earth Engine access that the visitor does not already hold, and it does not confer upon the operator any ownership of the Cloud project of the visitor.</p>
+<p>Signing in with Google lets this site ask Earth Engine to do the work you requested. It does not give you access you do not already have, and it does not make your Cloud project mine.</p>
 
-<h2>3. Acceptable use</h2>
-<p>The service shall be used in a lawful manner. The visitor shall not interfere with the host, shall not probe for or collect credentials, and shall not send to the service any data that the visitor is not allowed to share. Model output or a map from this service shall not be presented, standing alone, as a survey, as a legal boundary, or as a decision on safety.</p>
+<h2>3. Use it fairly</h2>
+<p>Use the site in a lawful way. Do not interfere with it, do not go looking for other people's credentials, and do not send anything you are not allowed to share. Please do not treat a reply or a map from this site, on its own, as a survey, as a legal boundary, or as a decision about safety.</p>
 
-<h2>4. Absence of warranty</h2>
-<p>The service is provided as it stands and as it is available. The operator does not warrant that the service will be accurate, complete, uninterrupted, or fit for a particular purpose. Boundary files, replies of the model, index values, and imagery are aids. Anything that matters shall be checked against a source that the visitor trusts.</p>
+<h2>4. No promise that it is perfect</h2>
+<p>I offer the site as it is, and as it happens to be available. I do not promise that it will be accurate, complete, always up, or right for a particular purpose. The boundaries, the replies, and the images are there to help. If something matters, check it against a source you trust.</p>
 
-<h2>5. Liability</h2>
-<p>To the extent that the law allows, the operator and the author of the project are not liable for lost data, for model output, for Earth Engine or API charges, or for decisions taken from the chat or from the map. Certain jurisdictions do not allow a limitation of this kind. In those jurisdictions, the liability of the operator is limited to what the law still requires.</p>
+<h2>5. If something goes wrong</h2>
+<p>To the extent the law allows, I am not liable for lost data, for what the model says, for Earth Engine or API charges, or for a decision taken from the chat or the map. If someone else is running a copy, I am not liable for that copy either. Some places do not allow a limit like this. In those places, liability is limited to what the law still requires.</p>
 
 <h2>6. Stopping</h2>
-<p>Use may be stopped by leaving the site and by clearing the data of the site in the browser. The operator may change, suspend, or discontinue this deployment.</p>
+<p>You can stop by leaving, and by clearing this site's data in your browser. I may change this site, pause it, or close it.</p>
 
-<h2>7. Public repository</h2>
-<p>The source of the software is published at <a href="{{ source_url }}">{{ source_url }}</a>. The privacy policy of this running copy is set out at <a href="/privacy">/privacy</a>. The repository and the privacy policy are separate from these terms, and they are separate from any license that governs the copying of the source.</p>
+<h2>7. The source code</h2>
+<p>The program is published at <a href="{{ source_url }}">{{ source_url }}</a>. How I handle information on this site is set out at <a href="/privacy">/privacy</a>. The repository and that privacy page are separate from these terms, and separate from any license that covers copying the source.</p>
 
-<h2>8. Changes to these terms</h2>
-<p>Where these terms are changed, the effective date at the top shall be changed with them. Continued use of this deployment after that date constitutes acceptance of the updated terms. The terms then in force are the page at <a href="/terms">/terms</a> on this host.</p>
+<h2>8. If I change these terms</h2>
+<p>If I change these terms, I will change the date at the top with them. If you keep using the site after that date, you are accepting the new terms. The terms that apply are the page at <a href="/terms">/terms</a>.</p>
 {% endblock %}
