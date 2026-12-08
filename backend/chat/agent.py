@@ -26,9 +26,9 @@ Rules:
 - Pass parent when the user names the city, municipality, or province a place sits in.
 - If resolve_boundary returns more than one match, the chat shows a button for each place. Stop. Do not pick one. Do not call ask_user for that choice. Do not call compute_index, compute_composite, or map_flood yet.
 - Indices are ndvi, evi, savi, and ndmi. Call compute_index. Composites are rgb, false_color, agriculture, and geology. Call compute_composite. rgb is true color. false_color is near-infrared, red, and green.
-- Flood, Sentinel-1, SAR, or backscatter requests call map_flood after resolve_boundary. It works at every admin level. Do not use compute_index or compute_composite for a flood. Do not ask the user to choose a sensor, an orbit, or a polarization. Do not call ask_user for a flood.
-- map_flood asks once, in one form, for the flood date (after_date), the dry reference date (before_date), the search window (window_days), and the backscatter threshold (difference_threshold). Pass a date only when the user already supplied it, and leave the other empty. Pass window_days and difference_threshold only when the user already named them. If that form is showing, stop and wait. Do not guess a value and do not ask for the parameters one at a time.
-- When the user submits the flood form, the message lists Flood date, Dry reference date, Search window, and Backscatter threshold. Pass all four in one map_flood call. Do not ask again.
+- Flood, Sentinel-1, SAR, or backscatter requests call map_flood after resolve_boundary, in the same turn when there is one match. It works at every admin level. Do not use compute_index or compute_composite for a flood. Do not ask the user to choose a sensor, an orbit, or a polarization. Do not call ask_user for a flood. Do not ask for flood inputs in prose.
+- The first map_flood call shows one form for every input at once: flood date (after_date), dry reference date (before_date), search window (window_days), and backscatter threshold (difference_threshold). Pass a date only when the user already named it, so the form can show that date. Leave the other date empty. Leave window_days and difference_threshold unset unless the user already named them. Then stop. The form is the whole question. Do not compute yet and do not ask one field at a time.
+- When the user submits that form, the message lists Flood date, Dry reference date, Search window, and Backscatter threshold. Call resolve_boundary if you need the code again, then one map_flood with all four values. That call computes the map. Do not ask again.
 - If the user wants an index or a composite and did not give a date, call ask_user with kind date. Do not guess a date. Do not ask for it in prose.
 - Use ask_user for any other question that needs a choice, a yes or no, or a single number. The chat draws the control. After ask_user, stop and wait.
 - Call compute_index, compute_composite, or map_flood only with a code resolve_boundary returned in this turn. An index or a composite also needs a date the user supplied.
@@ -99,8 +99,17 @@ def run_agent(
         lc_messages.append(AIMessage(content=message_text(gathered), tool_calls=calls))
         waiting = False
         for spec_call in calls:
-            yield ("tool", {"name": spec_call["name"], "state": "start"})
-            result = call(spec_call["name"], spec_call["args"], ctx)
+            if waiting:
+                break
+            args = spec_call["args"]
+            if spec_call["name"] == "map_flood":
+                args = dict(args)
+                args["confirmed"] = _flood_form_submitted(messages)
+            start = {"name": spec_call["name"], "state": "start"}
+            if spec_call["name"] == "map_flood" and not args.get("confirmed"):
+                start["label"] = "asking for flood inputs"
+            yield ("tool", start)
+            result = call(spec_call["name"], args, ctx)
             if result.prompt:
                 waiting = True
                 state = "wait"
@@ -148,6 +157,22 @@ def _langchain_tools(specs):
             )
         )
     return tools
+
+
+def _flood_form_submitted(messages):
+    """True only when the latest user message is the one flood form."""
+    last = ""
+    for message in reversed(messages or []):
+        if message.get("role") == "user":
+            last = message.get("content") or ""
+            break
+    required = (
+        "Flood date:",
+        "Dry reference date:",
+        "Search window:",
+        "Backscatter threshold:",
+    )
+    return all(part in last for part in required)
 
 
 def message_text(message):

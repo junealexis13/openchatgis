@@ -84,6 +84,7 @@ def _flood(
         "after_date": after_date,
         "before_date": before_date,
         "window_days": window_days,
+        "confirmed": True,
     }
     if difference_threshold is not None:
         args["difference_threshold"] = difference_threshold

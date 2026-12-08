@@ -8,6 +8,8 @@ account backscatter threshold. Permanent water, small objects, and steep
 slopes are removed.
 """
 
+import json
+import math
 from datetime import timedelta
 
 from pydantic import BaseModel, Field, field_validator
@@ -47,6 +49,13 @@ class FloodArgs(BaseModel):
             "Flood is where the flood mosaic minus the dry mosaic is below this value."
         ),
     )
+    confirmed: bool = Field(
+        default=False,
+        description=(
+            "Leave false. The chat sets this after the user submits the one flood form. "
+            "Do not set it. Setting it does not skip the form."
+        ),
+    )
 
     @field_validator("after_date", "before_date", mode="before")
     @classmethod
@@ -55,15 +64,45 @@ class FloodArgs(BaseModel):
             return ""
         return value
 
+    @field_validator("window_days", mode="before")
+    @classmethod
+    def _window_days(cls, value):
+        if value is None or value == "":
+            return 12
+        if isinstance(value, str):
+            digits = []
+            current = ""
+            for char in value:
+                if char.isdigit():
+                    current += char
+                elif current:
+                    digits.append(current)
+                    current = ""
+            if current:
+                digits.append(current)
+            if not digits:
+                return 12
+            return int(digits[0])
+        return value
+
     @field_validator("difference_threshold", mode="before")
     @classmethod
     def _threshold(cls, value):
         if value is None or value == "":
             return None
+        if isinstance(value, str):
+            value = value.replace("dB", "").replace("db", "").strip()
         number = float(value)
         if number != number or number in (float("inf"), float("-inf")):
             raise ValueError("difference_threshold must be a finite number")
         return number
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def _confirmed(cls, value):
+        if isinstance(value, str):
+            return value.strip().casefold() in ("1", "true", "yes")
+        return bool(value)
 
 
 def _clamp_window(days):
@@ -194,7 +233,7 @@ def _tag(ee, collection):
         image = ee.Image(image)
         return image.set({
             "ocg_date": ee.Date(image.get("system:time_start")).format("YYYY-MM-dd"),
-            "ocg_id": image.id(),
+            "ocg_id": image.get("system:index"),
         })
 
     return collection.map(mark)
@@ -242,28 +281,222 @@ def _resolve_threshold(ctx, override):
     return lookup["backscatter_threshold"]
 
 
-def _flood_mask(ee, before, after, geom, threshold):
-    change = _smooth(after.mosaic()).subtract(_smooth(before.mosaic()))
-    flooded = change.lt(threshold).clip(geom)
+_EE_GEOMETRY_LIMIT = 80_000
+_OBJECT_AREA_M2 = 250_000_000
+_TARGET_PIXELS = 5_000_000
+_RETRYABLE = (
+    "input stream",
+    "chunkedencoding",
+    "connection aborted",
+    "connection reset",
+    "broken pipe",
+    "timed out",
+    "timeout",
+    "memory limit",
+    "too many pixels",
+    "computation timed out",
+    "user memory",
+)
+
+
+def _retryable(exc):
+    text = str(exc).lower()
+    return any(part in text for part in _RETRYABLE)
+
+
+def _public_ee_error(exc):
+    text = str(exc).strip() or "Earth Engine request failed."
+    lowered = text.lower()
+    if "input stream" in lowered or "chunkedencoding" in lowered or "connection" in lowered:
+        return (
+            "Earth Engine closed the connection while mapping this flood "
+            "(Error in input stream). The map was retried on a lighter request. "
+            "Try a smaller place, a shorter search window, or different dates."
+        )
+    if "memory" in lowered or "timed out" in lowered or "timeout" in lowered:
+        return (
+            "Earth Engine ran out of time or memory on this flood map. "
+            "Try a smaller place or a shorter search window."
+        )
+    if text.startswith("Earth Engine"):
+        return text
+    return f"Earth Engine request failed: {text}"
+
+
+def _polygons_only(geom):
+    from shapely.geometry import GeometryCollection, MultiPolygon
+    from shapely.ops import unary_union
+
+    if geom.geom_type in ("Polygon", "MultiPolygon"):
+        return geom
+    if isinstance(geom, GeometryCollection):
+        parts = [part for part in geom.geoms if part.geom_type in ("Polygon", "MultiPolygon")]
+        if not parts:
+            return geom
+        if len(parts) == 1:
+            return parts[0]
+        merged = unary_union(parts)
+        if isinstance(merged, (GeometryCollection,)):
+            return MultiPolygon([part for part in parts if part.geom_type == "Polygon"])
+        return merged
+    return geom
+
+
+def _cap_parts(geom, limit=120):
+    from shapely.geometry import MultiPolygon
+
+    if geom.geom_type == "Polygon":
+        parts = [geom]
+    elif geom.geom_type == "MultiPolygon":
+        parts = list(geom.geoms)
+    else:
+        return geom
+    parts = [part for part in parts if not part.is_empty and part.area > 0]
+    if not parts:
+        return geom
+    if len(parts) > limit:
+        parts.sort(key=lambda part: part.area, reverse=True)
+        parts = parts[:limit]
+    if len(parts) == 1:
+        return parts[0]
+    return MultiPolygon(parts)
+
+
+def _engine_geojson(geometry):
+    """2D GeoJSON small enough that Earth Engine accepts the request body."""
+    from shapely import force_2d, set_precision
+    from shapely.geometry import mapping, shape
+    from shapely.validation import make_valid
+
+    geom = _cap_parts(_polygons_only(make_valid(force_2d(shape(geometry)).buffer(0))))
+    if geom.is_empty or geom.geom_type not in ("Polygon", "MultiPolygon"):
+        raise ToolError("This boundary has no usable polygon for Earth Engine.")
+    geom = _cap_parts(_polygons_only(make_valid(set_precision(geom, 1e-5))))
+    if geom.is_empty or geom.geom_type not in ("Polygon", "MultiPolygon"):
+        raise ToolError("This boundary has no usable polygon for Earth Engine.")
+    tolerance = 0.0
+    current = geom
+    encoded = mapping(current)
+    for _ in range(8):
+        candidate = current if tolerance == 0 else current.simplify(tolerance, preserve_topology=True)
+        if candidate.is_empty:
+            candidate = current
+        candidate = _polygons_only(make_valid(candidate))
+        if candidate.is_empty:
+            candidate = current
+        encoded = mapping(candidate)
+        packed = json.dumps(encoded, separators=(",", ":"))
+        if len(packed) <= _EE_GEOMETRY_LIMIT or tolerance >= 0.05:
+            return json.loads(packed)
+        tolerance = 0.0005 if tolerance == 0 else min(tolerance * 2.5, 0.05)
+        current = candidate
+    return json.loads(json.dumps(encoded, separators=(",", ":")))
+
+
+def _bbox_area_m2(geometry):
+    from shapely.geometry import shape
+
+    minx, miny, maxx, maxy = shape(geometry).bounds
+    if not all(math.isfinite(value) for value in (minx, miny, maxx, maxy)):
+        return 0.0
+    mid_lat = (miny + maxy) / 2
+    meters_x = abs(maxx - minx) * 111_320 * max(math.cos(math.radians(mid_lat)), 0.2)
+    meters_y = abs(maxy - miny) * 110_540
+    return meters_x * meters_y
+
+
+def _effort(geometry):
+    """Sample step, and whether a full object filter is cheap enough."""
+    area = _bbox_area_m2(geometry)
+    if area <= 0:
+        return 10, "objects"
+    scale = math.sqrt(area / _TARGET_PIXELS)
+    scale = int(math.ceil(max(10, min(200, scale)) / 10.0) * 10)
+    speckle = "objects" if area <= _OBJECT_AREA_M2 else "light"
+    return scale, speckle
+
+
+def _info(computed):
+    try:
+        return computed.getInfo()
+    except Exception as exc:
+        if not _retryable(exc):
+            raise
+        return computed.getInfo()
+
+
+def _flood_mask(ee, before, after, geom, threshold, speckle):
+    # Clip before the focal kernel so a province is not smoothed at full scene size.
+    change = _smooth(after.mosaic().clip(geom)).subtract(_smooth(before.mosaic().clip(geom)))
+    flooded = change.lt(threshold)
     seasonality = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("seasonality")
     permanent = seasonality.unmask(0).gte(10)
     flooded = flooded.where(permanent, 0).selfMask()
-    neighbors = flooded.connectedPixelCount(1024, True)
-    flooded = flooded.updateMask(neighbors.gte(8))
+    if speckle == "objects":
+        neighbors = flooded.connectedPixelCount(1024, True)
+        flooded = flooded.updateMask(neighbors.gte(8))
+    else:
+        # Tile-local speckle removal. connectedPixelCount over a province or a
+        # region is what makes Earth Engine drop the connection.
+        flooded = flooded.focal_min(20, "circle", "meters").focal_max(20, "circle", "meters")
     slope = ee.Terrain.slope(ee.Image("USGS/SRTMGL1_003")).unmask(0)
     return flooded.updateMask(slope.lt(5)).selfMask()
 
 
+def _assemble(ee, geom, before, after, threshold, scale, speckle):
+    flooded = _flood_mask(ee, before, after, geom, threshold, speckle)
+    # One attempt here. A dropped connection is retried once, at a coarser step,
+    # by the caller. Retrying this same graph first is what makes production hang.
+    stats = ee.Image.pixelArea().updateMask(flooded.mask()).reduceRegion(
+        reducer=ee.Reducer.sum(),
+        geometry=geom,
+        scale=scale,
+        maxPixels=int(1e8),
+        bestEffort=True,
+        tileScale=8,
+    ).getInfo() or {}
+    raw_area = stats.get("area")
+    area_km2 = 0.0 if raw_area is None else float(raw_area) / 1e6
+    scenes = []
+    try:
+        before_list = before.limit(40, "system:time_start")
+        after_list = after.limit(40, "system:time_start")
+        listed = _info(ee.Dictionary({
+            "before_dates": before_list.aggregate_array("ocg_date"),
+            "before_assets": before_list.aggregate_array("ocg_id"),
+            "after_dates": after_list.aggregate_array("ocg_date"),
+            "after_assets": after_list.aggregate_array("ocg_id"),
+        })) or {}
+        scenes = _scene_rows(listed.get("before_dates"), listed.get("before_assets"), "before")
+        scenes.extend(_scene_rows(listed.get("after_dates"), listed.get("after_assets"), "after"))
+    except Exception:
+        scenes = []
+    try:
+        tile_url = map_url(flooded, {"min": 1, "max": 1, "palette": [_BLUE]})
+    except Exception:
+        tile_url = None
+    return {
+        "tile_url": tile_url,
+        "area_km2": area_km2,
+        "scenes": scenes,
+        "scale": scale,
+    }
+
+
 def _compute(ee, geometry, before_day, after_day, window, threshold):
-    geom = ee.Geometry(geometry)
+    payload = _engine_geojson(geometry)
+    # geodesic=False keeps the boundary and the Sentinel-1 footprint in one
+    # planar intersection. A geodesic polygon is a common cause of a rejected
+    # Earth Engine request on detailed coasts.
+    geom = ee.Geometry(payload, geodesic=False)
     before_start, before_end = _window(before_day, window)
     after_start, after_end = _window(after_day, window)
-    counts = ee.Dictionary({
+    counts = _info(ee.Dictionary({
         "ascending_before": _collection(ee, geom, before_start, before_end, "ASCENDING").size(),
         "ascending_after": _collection(ee, geom, after_start, after_end, "ASCENDING").size(),
         "descending_before": _collection(ee, geom, before_start, before_end, "DESCENDING").size(),
         "descending_after": _collection(ee, geom, after_start, after_end, "DESCENDING").size(),
-    }).getInfo() or {}
+    })) or {}
     chosen = _choose_pass(counts)
     if chosen is None:
         raise ToolError(
@@ -275,40 +508,17 @@ def _compute(ee, geometry, before_day, after_day, window, threshold):
     after_count, before_count, orbit = chosen
     before = _tag(ee, _collection(ee, geom, before_start, before_end, orbit))
     after = _tag(ee, _collection(ee, geom, after_start, after_end, orbit))
-    flooded = _flood_mask(ee, before, after, geom, threshold)
-    area = (
-        ee.Image.pixelArea()
-        .updateMask(flooded.mask())
-        .reduceRegion(
-            reducer=ee.Reducer.sum(),
-            geometry=geom,
-            scale=10,
-            maxPixels=int(1e13),
-            bestEffort=True,
-            tileScale=4,
-        )
-        .get("area")
-    )
-    before_list = before.limit(40, "system:time_start")
-    after_list = after.limit(40, "system:time_start")
-    info = ee.Dictionary({
-        "area_m2": area,
-        "before_dates": before_list.aggregate_array("ocg_date"),
-        "before_assets": before_list.aggregate_array("ocg_id"),
-        "after_dates": after_list.aggregate_array("ocg_date"),
-        "after_assets": after_list.aggregate_array("ocg_id"),
-    }).getInfo() or {}
-    scenes = _scene_rows(info.get("before_dates"), info.get("before_assets"), "before")
-    scenes.extend(_scene_rows(info.get("after_dates"), info.get("after_assets"), "after"))
-    raw_area = info.get("area_m2")
-    area_km2 = 0.0 if raw_area is None else float(raw_area) / 1e6
+    scale, speckle = _effort(payload)
     try:
-        tile_url = map_url(flooded, {"min": 1, "max": 1, "palette": [_BLUE]})
-    except Exception:
-        tile_url = None
-    return {
-        "tile_url": tile_url,
-        "area_km2": area_km2,
+        prepared = _assemble(ee, geom, before, after, threshold, scale, speckle)
+    except ToolError:
+        raise
+    except Exception as exc:
+        if not _retryable(exc):
+            raise
+        coarse = min(200, max(scale * 4, 40))
+        prepared = _assemble(ee, geom, before, after, threshold, coarse, "light")
+    prepared.update({
         "orbit": orbit,
         "before_count": before_count,
         "after_count": after_count,
@@ -316,8 +526,8 @@ def _compute(ee, geometry, before_day, after_day, window, threshold):
         "before_end": before_end,
         "after_start": after_start,
         "after_end": after_end,
-        "scenes": scenes,
-    }
+    })
+    return prepared
 
 
 def _area_text(area_km2):
@@ -340,6 +550,7 @@ def _metadata(match, args, prepared):
         "requested_date": args.after_date,
         "requested_before": args.before_date,
         "pixel_m": 10,
+        "area_sample_m": int(prepared.get("scale") or 10),
         "level": match.level,
         "composite": "mosaic",
         "polarization": _POLARIZATION,
@@ -361,7 +572,9 @@ def _metadata(match, args, prepared):
 def _run(args, ctx):
     after = _valid_date(args.after_date)
     before = _valid_date(args.before_date)
-    if not after or not before:
+    # The chat forces confirmed only after the one form is submitted.
+    # Dates alone do not start Earth Engine, so a flood request asks once, then computes.
+    if not args.confirmed or not after or not before:
         match = _named_match(args.code)
         threshold = _resolve_threshold(ctx, args.difference_threshold)
         return ToolResult(
@@ -411,17 +624,19 @@ def _run(args, ctx):
     except ToolError:
         raise
     except Exception as exc:
-        raise ToolError(f"Earth Engine request failed: {exc}") from exc
+        raise ToolError(_public_ee_error(exc)) from exc
 
     area_km2 = prepared.get("area_km2")
     orbit = str(prepared.get("orbit") or "").lower()
+    scale = int(prepared.get("scale") or 10)
+    sampled = f" Flooded area was sampled at {scale} m." if scale > 10 else ""
     covered = (
         f"Dry reference: {prepared['before_count']} Sentinel-1 scene(s) "
         f"between {prepared['before_start']} and {prepared['before_end']}. "
         f"Flood: {prepared['after_count']} Sentinel-1 scene(s) "
         f"between {prepared['after_start']} and {prepared['after_end']}. "
         f"Orbit: {orbit}. Backscatter threshold: {threshold:g} dB. "
-        f"Source: Sentinel-1 at 10 m for this {match.level}."
+        f"Source: Sentinel-1 at 10 m for this {match.level}.{sampled}"
     )
     if prepared.get("tile_url") and area_km2 and area_km2 > 0:
         closing = " The flood layer is on the map."
@@ -453,14 +668,14 @@ register(
             "Map Sentinel-1 flood extent for a boundary code and show it on the map. "
             "Uses the backscatter workflow at 10 m for every admin level: "
             "barangay, municipality, province, or region. "
-            "Needs a flood date (after_date) and a dry reference date (before_date). "
-            "If either date is missing, this shows one form for every parameter at once: "
+            "On the first call this shows one form for every parameter at once: "
             "flood date, dry reference date, search window, and backscatter threshold. "
-            "Each field explains what it means. Leave a date empty when the user has not given it, "
-            "and pass window_days and difference_threshold only when the user already named them. "
+            "Pass a date only when the user already named it, so the form can show it. "
+            "Leave window_days and difference_threshold unset unless the user already named them. "
             "Stop when the form is showing. Do not ask for the parameters one at a time, "
             "and do not call this again until the user submits the form. "
-            "Then pass after_date, before_date, window_days, and difference_threshold together. "
+            "The submitted message lists Flood date, Dry reference date, Search window, "
+            "and Backscatter threshold. Pass all four together in that next call. "
             "Do not call this until resolve_boundary has returned one chosen code. "
             "Do not guess a date, a code, an orbit, or a polarization. "
             "Do not use compute_index or compute_composite for a flood request."

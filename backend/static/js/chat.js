@@ -164,14 +164,16 @@ export function initChat({ settings, map }) {
       pending.remove();
       const labels = TOOL_LABELS[data.name] || { start: data.name, done: data.name };
       const text = data.state === "start"
-        ? labels.start
+        ? (data.label || labels.start)
         : data.state === "wait"
           ? "waiting for you"
           : (data.state === "error" ? (data.detail || labels.done) : labels.done);
       if (data.state === "start") {
-        chat.messages.push({ role: "tool", content: text, pending: true });
+        chat.messages.push({ role: "tool", content: text, pending: true, tool: data.name });
       } else {
-        const open = [...chat.messages].reverse().find((item) => item.role === "tool" && item.pending && item.content === labels.start);
+        const open = [...chat.messages].reverse().find((item) => (
+          item.role === "tool" && item.pending && (item.tool === data.name || item.content === labels.start)
+        ));
         if (open) {
           open.content = text;
           open.pending = false;

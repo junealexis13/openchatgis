@@ -46,13 +46,17 @@ def _run(args, _ctx):
         advice = (
             "One match. If the user wants an index or a composite and did not give a date, "
             "call ask_user with kind date. Do not guess a date. "
-            "If they already gave a date, call compute_index or compute_composite with this code."
+            "If they already gave a date, call compute_index or compute_composite with this code. "
+            "If this is a flood request, call map_flood once with this code. "
+            "Pass a date only when the user already named it. "
+            "That call shows one form for the flood date, the dry reference date, "
+            "the search window, and the backscatter threshold. Stop after it. Do not call ask_user."
         )
     else:
         advice = (
             "More than one match. Buttons are on screen for each place. "
             "Stop and wait. Do not pick one. Do not call ask_user. "
-            "Do not call compute_index or compute_composite until they choose."
+            "Do not call compute_index, compute_composite, or map_flood until they choose."
         )
         prompt = {
             "type": "choice",
