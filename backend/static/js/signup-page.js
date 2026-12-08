@@ -50,7 +50,7 @@ form.addEventListener("submit", async (event) => {
 });
 
 if (!configured) {
-  showMessage("Account creation is not configured on this server.");
+  showMessage("Account creation is not available right now.");
   submit.disabled = true;
 } else {
   name.focus();

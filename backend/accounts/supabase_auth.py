@@ -88,10 +88,10 @@ def auth_error_message(exc):
     if code == "email_address_invalid" or ("email address" in lowered and "invalid" in lowered):
         return "That email address is not valid."
     if "password" in lowered and any(word in lowered for word in ("character", "least", "weak", "pwned")):
-        return text
+        return "Choose a different password."
     if status == 403:
-        return "Supabase refused the request. Check the publishable key and the Auth URL settings."
-    return "Supabase could not complete that request."
+        return "Sign-in is not available right now."
+    return "That did not work. Try again."
 
 
 def needs_confirmation(exc):

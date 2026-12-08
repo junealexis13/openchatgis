@@ -40,7 +40,7 @@ form.addEventListener("submit", async (event) => {
 });
 
 if (!configured) {
-  showMessage("Supabase Auth is not configured on this server.");
+  showMessage("Sign-in is not available right now.");
   submit.disabled = true;
 } else {
   email.focus();

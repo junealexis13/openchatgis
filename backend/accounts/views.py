@@ -102,14 +102,14 @@ def signup_view(request):
     if error is not None:
         return error
     if not secret_key():
-        return JsonResponse({"error": "Account creation is not configured on this server."}, status=503)
+        return JsonResponse({"error": "Account creation is not available right now."}, status=503)
     try:
         created = create_confirmed_user(email, password, profile)
     except Exception as exc:
         return JsonResponse({"error": auth_error_message(exc)}, status=400)
     user = getattr(created, "user", None)
     if user is None or not getattr(user, "email", None):
-        return JsonResponse({"error": "Supabase could not create that account."}, status=400)
+        return JsonResponse({"error": "The account could not be created. Try again."}, status=400)
     return _open_session(request, email, password)
 
 
@@ -166,7 +166,7 @@ def _open_session(request, email, password):
         except Exception as retry_exc:
             return JsonResponse({"error": auth_error_message(retry_exc)}, status=400)
     if result.session is None or result.user is None or not result.user.email:
-        return JsonResponse({"error": "Supabase could not start a session."}, status=400)
+        return JsonResponse({"error": "Sign-in did not work. Try again."}, status=400)
     save_session(request, result.session, result.user, rotate=True)
     return JsonResponse({"email": result.user.email})
 
@@ -216,7 +216,7 @@ def _credentials(request):
 
 def _payload(request):
     if not configured():
-        return None, None, JsonResponse({"error": "Supabase Auth is not configured on this server."}, status=503)
+        return None, None, JsonResponse({"error": "Sign-in is not available right now."}, status=503)
     if len(request.body) > _MAX_BODY:
         return None, None, JsonResponse({"error": "request too large"}, status=413)
     try:
