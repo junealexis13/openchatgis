@@ -35,11 +35,8 @@ export function initMap(element, legendEl) {
   basemapPane.style.zIndex = "100";
   const beforePane = map.createPane("compare-before");
   const afterPane = map.createPane("compare-after");
-  const floodPane = map.createPane("compare-flood");
   beforePane.style.zIndex = "200";
   afterPane.style.zIndex = "210";
-  floodPane.style.zIndex = "320";
-  floodPane.style.pointerEvents = "none";
 
   let basemapLayer = null;
   let compare = null;
@@ -106,7 +103,6 @@ export function initMap(element, legendEl) {
     const percent = ratio * 100;
     beforePane.style.clipPath = `inset(0 ${100 - percent}% 0 0)`;
     afterPane.style.clipPath = `inset(0 0 0 ${percent}%)`;
-    floodPane.style.clipPath = `inset(0 0 0 ${percent}%)`;
     compare.divider.style.left = `${percent}%`;
     compare.beforeTag.style.left = `max(52px, calc(${percent}% - 78px))`;
     compare.afterTag.style.left = `min(calc(100% - 72px), calc(${percent}% + 16px))`;
@@ -127,24 +123,21 @@ export function initMap(element, legendEl) {
     }
     beforePane.style.clipPath = "";
     afterPane.style.clipPath = "";
-    floodPane.style.clipPath = "";
   }
 
   function showCompare(layer) {
     clearCompare();
     const layers = [
-      L.tileLayer(layer.before_url, { pane: "compare-before", maxZoom: 19 }),
-      L.tileLayer(layer.after_url, { pane: "compare-after", maxZoom: 19 }),
+      L.tileLayer(layer.before_url, { pane: "compare-before", maxZoom: 19, zIndex: 1 }),
+      L.tileLayer(layer.after_url, { pane: "compare-after", maxZoom: 19, zIndex: 1 }),
     ];
     if (layer.overlay_url) {
-      const flood = L.tileLayer(layer.overlay_url, {
-        pane: "compare-flood",
+      layers.push(L.tileLayer(layer.overlay_url, {
+        pane: "compare-after",
         opacity: 1,
         maxZoom: 19,
-        zIndex: 320,
-      });
-      flood.setZIndex(320);
-      layers.push(flood);
+        zIndex: 20,
+      }));
     }
     for (const item of layers) item.addTo(map);
 

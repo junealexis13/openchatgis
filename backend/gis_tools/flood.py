@@ -438,6 +438,16 @@ def _tile(image, vis):
         return None
 
 
+def _flood_paint(ee, flooded):
+    """Opaque blue where the mask is flooded, transparent everywhere else.
+
+    A palette stretch of a 0/1 mask was coming back as an empty tile, so the
+    after side of the swipe never showed the flood. These pixels are already
+    blue; the map only has to draw 0..255.
+    """
+    return ee.Image.constant([0, 0, 255]).byte().updateMask(flooded.unmask(0))
+
+
 def _assemble(ee, geom, before, after, threshold, scale, speckle):
     # Clip before the focal kernel so a province is not smoothed at full scene size.
     before_mosaic = before.mosaic().clip(geom)
@@ -471,11 +481,13 @@ def _assemble(ee, geom, before, after, threshold, scale, speckle):
         scenes.extend(_scene_rows(listed.get("after_dates"), listed.get("after_assets"), "after"))
     except Exception:
         scenes = []
-    # visualize() turns the mask into opaque blue with a transparent background.
-    # A min equal to the max leaves the map tiles blank.
-    painted = flooded.gt(0).selfMask().visualize(min=0, max=1, palette=[_BLUE])
+    # min equal to max on a one-color palette leaves these tiles blank.
+    overlay = _tile(
+        _flood_paint(ee, flooded),
+        {"min": 0, "max": 255, "format": "png"},
+    )
     return {
-        "tile_url": _tile(painted, {}),
+        "tile_url": overlay,
         "before_url": _tile(before_view, _SAR_VIS),
         "after_url": _tile(after_view, _SAR_VIS),
         "area_km2": area_km2,
