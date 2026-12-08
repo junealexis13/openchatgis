@@ -106,7 +106,7 @@ input[type="checkbox"] {
 
 .compare-tag {
   position: absolute;
-  top: 12px;
+  top: 46px;
   padding: 4px 8px;
   background: rgba(20, 19, 17, 0.72);
   color: var(--paper);

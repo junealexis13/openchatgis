@@ -74,7 +74,7 @@ export function initMap(element, legendEl) {
   setBasemap(savedBasemap);
 
   const BasemapControl = L.Control.extend({
-    options: { position: "topleft" },
+    options: { position: "topright" },
     onAdd() {
       const wrap = L.DomUtil.create("div", "basemap-control");
       const select = L.DomUtil.create("select", "", wrap);
