@@ -102,7 +102,7 @@ docker compose up --build</pre>
           <h3 class="text-sm font-semibold mb-1">Ask for an index or a composite</h3>
           <p>A request may be phrased in the following manner: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">NDVI of Barangay San Antonio, Makati</code></p>
           <p class="mt-2">The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance <code class="font-mono text-xs bg-ink text-paper px-1 rounded">2024-03-15</code>, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.</p>
-          <p class="mt-2">The source follows the account default for that level. The starting defaults are Sentinel-2 at 10 m for a barangay, Landsat 8/9 at 30 m for a municipality, and MODIS at 500 m for a province or a region. Flood extent uses Sentinel-1 at 10 m for every administrative level and requires a flood date together with a dry reference date.</p>
+          <p class="mt-2">The source follows the account default for that level. The starting defaults are Sentinel-2 at 10 m for a barangay, Landsat 8/9 at 30 m for a municipality, and MODIS at 500 m for a province or a region. Flood extent uses Sentinel-1 at 10 m for every administrative level. The chat asks once for the flood date, the dry reference date, the search window, and the backscatter threshold, and each field says what it is for.</p>
         </section>
 
         <section>
@@ -340,6 +340,6 @@ docker compose up --build</pre>
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=23"></script>
+  <script type="module" src="/static/js/app.js?v=24"></script>
 </body>
 </html>

@@ -3,6 +3,55 @@ import { streamChat } from "./api.js";
 const CHATS_KEY = "openchatgis.chats";
 const ACTIVE_KEY = "openchatgis.activeId";
 
+function fieldProblem(field, raw) {
+  const value = String(raw || "").trim();
+  const label = String(field.label || field.name || "This value");
+  if (!value) return `Enter ${label.charAt(0).toLowerCase()}${label.slice(1)}.`;
+  if (field.type === "date") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${label} uses a calendar date.`;
+    return "";
+  }
+  const number = Number(value);
+  if (!Number.isFinite(number)) return `${label} needs a number.`;
+  if (field.min != null && number < Number(field.min)) return `${label} is at least ${field.min}.`;
+  if (field.max != null && number > Number(field.max)) return `${label} is at most ${field.max}.`;
+  if (Number(field.step) === 1 && !Number.isInteger(number)) return `${label} is a whole number.`;
+  return "";
+}
+
+function draftFromAnswer(fields, answered) {
+  const draft = {};
+  const text = String(answered || "");
+  for (const field of fields) {
+    const label = String(field.label || field.name || "");
+    if (!label) continue;
+    const match = text.match(new RegExp(`${escapeRegExp(label)}:\\s*([^\\n]+)`));
+    if (!match) continue;
+    let value = match[1].trim();
+    const unit = field.unit ? String(field.unit) : "";
+    if (unit && value.endsWith(` ${unit}`)) value = value.slice(0, -(unit.length + 1)).trim();
+    draft[field.name] = value;
+  }
+  return draft;
+}
+
+function fillReply(prompt, fields, draft) {
+  let text = String(prompt.reply || "");
+  if (!text) {
+    return fields
+      .map((field) => `${field.label || field.name}: ${String(draft[field.name] || "").trim()}`)
+      .join("\n");
+  }
+  for (const field of fields) {
+    text = text.replaceAll(`{${field.name}}`, String(draft[field.name] || "").trim());
+  }
+  return text;
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 const TOOL_LABELS = {
   resolve_boundary: { start: "looking up boundary", done: "boundary lookup finished" },
   compute_index: { start: "computing index", done: "index ready" },
@@ -261,18 +310,115 @@ export function initChat({ settings, map }) {
     return node;
   }
 
+  function renderForm(message, prompt, closed) {
+    const fields = (Array.isArray(prompt.fields) ? prompt.fields : [])
+      .filter((field) => field && field.name);
+    if (!message.draft || typeof message.draft !== "object" || Array.isArray(message.draft)) {
+      const parsed = typeof message.answered === "string" ? draftFromAnswer(fields, message.answered) : {};
+      message.draft = {};
+      for (const field of fields) {
+        const saved = parsed[field.name];
+        message.draft[field.name] = saved != null && saved !== ""
+          ? saved
+          : (field.value == null ? "" : String(field.value));
+      }
+    }
+    const form = document.createElement("form");
+    form.className = "flex flex-col gap-1.5";
+    if (prompt.intro) {
+      const intro = document.createElement("p");
+      intro.className = "text-muted mb-2";
+      intro.textContent = String(prompt.intro);
+      form.appendChild(intro);
+    }
+    const inputs = [];
+    for (const field of fields) {
+      const wrap = document.createElement("label");
+      wrap.className = "block mb-3";
+      const title = document.createElement("div");
+      title.textContent = String(field.label || field.name);
+      wrap.appendChild(title);
+      if (field.help) {
+        const help = document.createElement("p");
+        help.className = "text-muted mb-2";
+        help.textContent = String(field.help);
+        wrap.appendChild(help);
+      }
+      const row = document.createElement("div");
+      row.className = "flex flex-wrap items-center gap-1.5";
+      const input = document.createElement("input");
+      const numeric = field.type !== "date";
+      input.type = numeric ? "number" : "date";
+      input.className = "border border-line rounded px-2 py-1 bg-ink text-paper";
+      input.disabled = closed;
+      input.value = message.draft[field.name] || "";
+      if (numeric) {
+        input.step = field.step != null ? String(field.step) : "any";
+        if (field.min != null) input.min = String(field.min);
+        if (field.max != null) input.max = String(field.max);
+      }
+      input.addEventListener("input", () => {
+        message.draft[field.name] = input.value;
+      });
+      row.appendChild(input);
+      if (field.unit) {
+        const unit = document.createElement("span");
+        unit.className = "text-muted";
+        unit.textContent = String(field.unit);
+        row.appendChild(unit);
+      }
+      wrap.appendChild(row);
+      form.appendChild(wrap);
+      inputs.push({ field, input });
+    }
+    const error = document.createElement("p");
+    error.className = "hidden text-clay mb-2";
+    form.appendChild(error);
+    const use = document.createElement("button");
+    use.type = "submit";
+    use.className = "px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50";
+    use.textContent = String(prompt.submit || "Use these values");
+    use.disabled = closed;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (closed) return;
+      const problems = [];
+      for (const item of inputs) {
+        message.draft[item.field.name] = item.input.value;
+        const problem = fieldProblem(item.field, item.input.value);
+        if (problem) problems.push(problem);
+      }
+      if (problems.length) {
+        error.textContent = problems[0];
+        error.classList.remove("hidden");
+        return;
+      }
+      error.textContent = "";
+      error.classList.add("hidden");
+      choose(message, fillReply(prompt, fields, message.draft));
+    });
+    form.appendChild(use);
+    return form;
+  }
+
   function renderPrompt(message) {
     const prompt = message.prompt || {};
-    const kind = prompt.type === "date" || prompt.type === "number" || prompt.type === "confirm"
+    const kind = prompt.type === "date" || prompt.type === "number" || prompt.type === "confirm" || prompt.type === "form"
       ? prompt.type
       : "choice";
     const closed = message.answered != null;
     const node = document.createElement("div");
-    node.className = "mb-2 p-2 border border-line rounded bg-raised text-paper max-w-[85%]";
+    node.className = kind === "form"
+      ? "mb-2 p-2 border border-line rounded bg-raised text-paper"
+      : "mb-2 p-2 border border-line rounded bg-raised text-paper max-w-[85%]";
     const label = document.createElement("div");
     label.className = "mb-2 text-sm";
     label.textContent = String(prompt.label || "Choose").slice(0, 180);
     node.appendChild(label);
+    if (kind === "form") {
+      node.appendChild(renderForm(message, prompt, closed));
+      return node;
+    }
 
     if (kind === "date" || kind === "number") {
       const row = document.createElement("div");
