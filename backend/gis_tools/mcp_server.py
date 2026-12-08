@@ -78,7 +78,7 @@ def _flood(
     window_days: int = 12,
     difference_threshold: float | None = None,
 ) -> str:
-    """Map Sentinel-1 flood extent for any admin level. Needs flood and dry reference dates."""
+    """Map Sentinel-1 descending VH flood extent. Needs flood and dry reference dates."""
     args = {
         "code": code,
         "after_date": after_date,

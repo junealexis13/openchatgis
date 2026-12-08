@@ -1,4 +1,4 @@
-"""Account lookup defaults: cloud limit, cloud mask, backscatter threshold, and a sensor per level.
+"""Account lookup defaults: cloud limit, cloud mask, flood ratio, and a sensor per level.
 
 A missing or unusable value falls back to the factory default for that field.
 The factory matches the previous fixed choices: Sentinel-2 for a barangay,
@@ -20,7 +20,7 @@ from gis_tools.sensors import (
 
 PRODUCTS = ("index", "composite")
 FACTORY_CLOUD = 20
-FACTORY_BACKSCATTER = -0.17
+FACTORY_BACKSCATTER = 1.15
 
 _ALIAS_KEY = re.compile(r"[^a-z0-9]")
 _ALIASES = {
@@ -139,7 +139,8 @@ def _backscatter(value, fallback):
         return fallback
     if number != number or number in (float("inf"), float("-inf")):
         return fallback
-    if number < -100 or number > 100:
+    # Stored accounts may still hold the old decibel cutoff, which is below 1.
+    if number < 1 or number > 5:
         return fallback
     return round(number, 4)
 

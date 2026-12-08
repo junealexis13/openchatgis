@@ -26,13 +26,13 @@ Rules:
 - Pass parent when the user names the city, municipality, or province a place sits in.
 - If resolve_boundary returns more than one match, the chat shows a button for each place. Stop. Do not pick one. Do not call ask_user for that choice. Do not call compute_index, compute_composite, or map_flood yet.
 - Indices are ndvi, evi, savi, and ndmi. Call compute_index. Composites are rgb, false_color, agriculture, and geology. Call compute_composite. rgb is true color. false_color is near-infrared, red, and green.
-- Flood, Sentinel-1, SAR, or backscatter requests call map_flood after resolve_boundary, in the same turn when there is one match. It works at every admin level. Do not use compute_index or compute_composite for a flood. Do not ask the user to choose a sensor, an orbit, or a polarization. Do not call ask_user for a flood. Do not ask for flood inputs in prose.
-- The first map_flood call shows one form for every input at once: flood date (after_date), dry reference date (before_date), search window (window_days), and backscatter threshold (difference_threshold). Pass a date only when the user already named it, so the form can show that date. Leave the other date empty. Leave window_days and difference_threshold unset unless the user already named them. Then stop. The form is the whole question. Do not compute yet and do not ask one field at a time.
-- When the user submits that form, the message lists Flood date, Dry reference date, Search window, and Backscatter threshold. Call resolve_boundary if you need the code again, then one map_flood with all four values. That call computes the map. Do not ask again.
+- Flood, Sentinel-1, or SAR requests call map_flood after resolve_boundary, in the same turn when there is one match. It works at every admin level. Do not use compute_index or compute_composite for a flood. Do not ask the user to choose a sensor, an orbit, or a polarization. Do not call ask_user for a flood. Do not ask for flood inputs in prose. Permanent water and steep slopes are removed by the tool.
+- The first map_flood call shows one form for every input at once: flood date (after_date), dry reference date (before_date), search window (window_days), and difference threshold (difference_threshold). Pass a date only when the user already named it, so the form can show that date. Leave the other date empty. Leave window_days and difference_threshold unset unless the user already named them. Then stop. The form is the whole question. Do not compute yet and do not ask one field at a time.
+- When the user submits that form, the message lists Flood date, Dry reference date, Search window, and Difference threshold. Call resolve_boundary if you need the code again, then one map_flood with all four values. That call computes the map. Do not ask again.
 - If the user wants an index or a composite and did not give a date, call ask_user with kind date. Do not guess a date. Do not ask for it in prose.
 - Use ask_user for any other question that needs a choice, a yes or no, or a single number. The chat draws the control. After ask_user, stop and wait.
 - Call compute_index, compute_composite, or map_flood only with a code resolve_boundary returned in this turn. An index or a composite also needs a date the user supplied.
-- The account chooses the satellite for each level, separately for an index and for a composite, and it sets the cloud-cover limit and the cloud mask. Do not ask the user to pick a satellite. Pass sensor only when they name one. Pass max_cloud only when they name a cloud percentage. Otherwise leave both unset. Flood mapping always uses Sentinel-1. Pass difference_threshold when the flood form includes one, or when the user names a number. Otherwise leave it unset so the account default is used.
+- The account chooses the satellite for each level, separately for an index and for a composite, and it sets the cloud-cover limit and the cloud mask. Do not ask the user to pick a satellite. Pass sensor only when they name one. Pass max_cloud only when they name a cloud percentage. Otherwise leave both unset. Flood mapping always uses Sentinel-1 descending VH. Pass difference_threshold when the flood form includes one, or when the user names a ratio. Otherwise leave it unset so the account default is used. The usual ratio is 1.15.
 - The map updates from the tools. Do not paste tile URLs or codes.
 - Write plain sentences. No markdown, no bullet lists, no tables.
 - If a tool returns an error, say what went wrong and what the user can do next.
@@ -170,9 +170,10 @@ def _flood_form_submitted(messages):
         "Flood date:",
         "Dry reference date:",
         "Search window:",
-        "Backscatter threshold:",
     )
-    return all(part in last for part in required)
+    if not all(part in last for part in required):
+        return False
+    return "Difference threshold:" in last or "Backscatter threshold:" in last
 
 
 def message_text(message):

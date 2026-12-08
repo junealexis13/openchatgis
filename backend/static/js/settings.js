@@ -372,7 +372,7 @@ export function initSettings(providers) {
     if (!lookup || !catalog) return;
     lookupCloud.value = String(lookup.cloud_cover ?? 20);
     lookupMask.checked = lookup.mask_clouds !== false;
-    lookupBackscatter.value = String(lookup.backscatter_threshold ?? -0.17);
+    lookupBackscatter.value = String(lookup.backscatter_threshold ?? 1.15);
     lookupSources.replaceChildren();
     for (const level of catalog.levels || []) {
       const block = document.createElement("div");
@@ -410,7 +410,7 @@ export function initSettings(providers) {
     if (lookupNote) {
       lookupNote.textContent = locked
         ? "Sign in to keep these on the account."
-        : "Saved on this account. Indices and composites can use different collections. Flood mapping uses the backscatter threshold.";
+        : "Saved on this account. Indices and composites can use different collections. Flood mapping uses this ratio.";
     }
   }
 
@@ -423,8 +423,8 @@ export function initSettings(providers) {
     }
     const thresholdRaw = String(lookupBackscatter.value ?? "").trim();
     const threshold = Number(thresholdRaw);
-    if (!thresholdRaw || !Number.isFinite(threshold) || threshold < -100 || threshold > 100) {
-      showLookupMessage("Use a backscatter threshold from -100 to 100, for example -0.17.");
+    if (!thresholdRaw || !Number.isFinite(threshold) || threshold < 1 || threshold > 5) {
+      showLookupMessage("Use a flood ratio from 1 to 5, for example 1.15.");
       return;
     }
     const sources = { index: {}, composite: {} };

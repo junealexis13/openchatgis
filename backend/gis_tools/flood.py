@@ -1,11 +1,10 @@
 """Sentinel-1 flood extent for one boundary, at any admin level.
 
 The sensor does not change with the boundary. Barangay, municipality,
-province, and region all use Sentinel-1 GRD at 10 m. The method is the
-backscatter workflow: one orbit, a dry mosaic and a flood mosaic, then
-the change in dB. A pixel is flooded when that change is below the
-account backscatter threshold. Permanent water, small objects, and steep
-slopes are removed.
+province, and region all use Sentinel-1 GRD at 10 m, VH, descending.
+Each period is mosaicked, smoothed, and compared as a ratio: after
+divided by before. A pixel is flooded when that ratio is above the
+threshold. Permanent water and slopes of 5 degrees or more are removed.
 """
 
 import json
@@ -23,8 +22,11 @@ from gis_tools.registry import register
 
 _COLLECTION = "COPERNICUS/S1_GRD"
 _POLARIZATION = "VH"
-_PASSES = ("ASCENDING", "DESCENDING")
-_BLUE = "1d4ed8"
+_PASS = "DESCENDING"
+_BLUE = "0000FF"
+_WATER = "JRC/GSW1_4/GlobalSurfaceWater"
+_DEM = "WWF/HydroSHEDS/03VFDEM"
+_SAR_VIS = {"min": -25, "max": 0, "gamma": 1.2}
 
 
 class FloodArgs(BaseModel):
@@ -44,9 +46,9 @@ class FloodArgs(BaseModel):
     difference_threshold: float | None = Field(
         default=None,
         description=(
-            "Set only when the user names a backscatter change threshold in dB. "
-            "Leave unset to use the account default. "
-            "Flood is where the flood mosaic minus the dry mosaic is below this value."
+            "Set only when the user names a flood ratio, or when the flood form includes one. "
+            "Leave unset to use the account default, usually 1.15. "
+            "Flood is where the after mosaic divided by the before mosaic is above this value."
         ),
     )
     confirmed: bool = Field(
@@ -139,14 +141,15 @@ def _parameter_form(match, after, before, window, threshold):
         "type": "form",
         "label": f"Sentinel-1 flood for {match.display}",
         "intro": (
-            "These inputs are collected together, before the flood map is computed."
+            "Sentinel-1 VH, descending. The after mosaic is divided by the before mosaic. "
+            "Permanent water and slopes of 5 degrees or more are removed."
         ),
         "submit": "Map the flood",
         "reply": (
             "Flood date: {after_date}\n"
             "Dry reference date: {before_date}\n"
             "Search window: {window_days} days\n"
-            "Backscatter threshold: {difference_threshold} dB"
+            "Difference threshold: {difference_threshold}"
         ),
         "fields": [
             {
@@ -164,8 +167,7 @@ def _parameter_form(match, after, before, window, threshold):
                 "name": "before_date",
                 "label": "Dry reference date",
                 "help": (
-                    "A day this place was dry. Scenes around this day are the baseline. "
-                    "A pixel is flooded where the flood image is darker than this baseline."
+                    "A day this place was dry. Scenes around this day are the baseline mosaic."
                 ),
                 "type": "date",
                 "value": before,
@@ -189,20 +191,18 @@ def _parameter_form(match, after, before, window, threshold):
             },
             {
                 "name": "difference_threshold",
-                "label": "Backscatter threshold",
+                "label": "Difference threshold",
                 "help": (
-                    "Flood image minus dry image, in decibels. A pixel counts as flooded "
-                    "when that change is below this number. Water lowers the radar return, "
-                    "so the change is negative. A value closer to zero, such as -0.17, counts "
-                    "a small darkening. A lower value, such as -1, counts only a stronger drop. "
+                    "After mosaic divided by the before mosaic. A pixel counts as flooded "
+                    "when that ratio is above this number. 1.15 is the usual cutoff. "
+                    "A higher number keeps only a stronger darkening. "
                     "The field starts at the account default unless a value was already given."
                 ),
                 "type": "number",
                 "value": shown,
-                "min": -100,
-                "max": 100,
+                "min": 1,
+                "max": 5,
                 "step": 0.01,
-                "unit": "dB",
                 "required": True,
             },
         ],
@@ -239,20 +239,6 @@ def _tag(ee, collection):
     return collection.map(mark)
 
 
-def _choose_pass(counts):
-    ranked = []
-    for orbit in _PASSES:
-        key = orbit.lower()
-        before_n = int(counts.get(f"{key}_before") or 0)
-        after_n = int(counts.get(f"{key}_after") or 0)
-        if before_n > 0 and after_n > 0:
-            ranked.append((after_n, before_n, orbit))
-    if not ranked:
-        return None
-    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    return ranked[0]
-
-
 def _scene_rows(dates, assets, period):
     rows = []
     for date, asset in zip(dates or [], assets or []):
@@ -275,10 +261,11 @@ def _smooth(image):
 
 
 def _resolve_threshold(ctx, override):
-    if override is not None:
-        return round(float(override), 4)
     lookup = coerce_lookup(getattr(ctx, "lookup", None))
-    return lookup["backscatter_threshold"]
+    if override is None:
+        return lookup["backscatter_threshold"]
+    checked = coerce_lookup({"backscatter_threshold": override})
+    return checked["backscatter_threshold"]
 
 
 _EE_GEOMETRY_LIMIT = 80_000
@@ -411,7 +398,7 @@ def _effort(geometry):
     if area <= 0:
         return 10, "objects"
     scale = math.sqrt(area / _TARGET_PIXELS)
-    scale = int(math.ceil(max(10, min(200, scale)) / 10.0) * 10)
+    scale = int(math.ceil(max(30, min(200, scale)) / 10.0) * 10)
     speckle = "objects" if area <= _OBJECT_AREA_M2 else "light"
     return scale, speckle
 
@@ -425,11 +412,12 @@ def _info(computed):
         return computed.getInfo()
 
 
-def _flood_mask(ee, before, after, geom, threshold, speckle):
-    # Clip before the focal kernel so a province is not smoothed at full scene size.
-    change = _smooth(after.mosaic().clip(geom)).subtract(_smooth(before.mosaic().clip(geom)))
-    flooded = change.lt(threshold)
-    seasonality = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("seasonality")
+def _flood_mask(ee, before_mosaic, after_mosaic, threshold, speckle):
+    # 50 m focal mean, then after / before. Water darkens VH, so the ratio rises.
+    before_view = _smooth(before_mosaic)
+    after_view = _smooth(after_mosaic)
+    flooded = after_view.divide(before_view).gt(threshold)
+    seasonality = ee.Image(_WATER).select("seasonality")
     permanent = seasonality.unmask(0).gte(10)
     flooded = flooded.where(permanent, 0).selfMask()
     if speckle == "objects":
@@ -439,12 +427,24 @@ def _flood_mask(ee, before, after, geom, threshold, speckle):
         # Tile-local speckle removal. connectedPixelCount over a province or a
         # region is what makes Earth Engine drop the connection.
         flooded = flooded.focal_min(20, "circle", "meters").focal_max(20, "circle", "meters")
-    slope = ee.Terrain.slope(ee.Image("USGS/SRTMGL1_003")).unmask(0)
-    return flooded.updateMask(slope.lt(5)).selfMask()
+    slope = ee.Terrain.slope(ee.Image(_DEM))
+    return flooded.updateMask(slope.lt(5)).selfMask(), before_view, after_view
+
+
+def _tile(image, vis):
+    try:
+        return map_url(image, vis)
+    except Exception:
+        return None
 
 
 def _assemble(ee, geom, before, after, threshold, scale, speckle):
-    flooded = _flood_mask(ee, before, after, geom, threshold, speckle)
+    # Clip before the focal kernel so a province is not smoothed at full scene size.
+    before_mosaic = before.mosaic().clip(geom)
+    after_mosaic = after.mosaic().clip(geom)
+    flooded, before_view, after_view = _flood_mask(
+        ee, before_mosaic, after_mosaic, threshold, speckle
+    )
     # One attempt here. A dropped connection is retried once, at a coarser step,
     # by the caller. Retrying this same graph first is what makes production hang.
     stats = ee.Image.pixelArea().updateMask(flooded.mask()).reduceRegion(
@@ -471,12 +471,10 @@ def _assemble(ee, geom, before, after, threshold, scale, speckle):
         scenes.extend(_scene_rows(listed.get("after_dates"), listed.get("after_assets"), "after"))
     except Exception:
         scenes = []
-    try:
-        tile_url = map_url(flooded, {"min": 1, "max": 1, "palette": [_BLUE]})
-    except Exception:
-        tile_url = None
     return {
-        "tile_url": tile_url,
+        "tile_url": _tile(flooded, {"min": 1, "max": 1, "palette": [_BLUE]}),
+        "before_url": _tile(before_view, _SAR_VIS),
+        "after_url": _tile(after_view, _SAR_VIS),
         "area_km2": area_km2,
         "scenes": scenes,
         "scale": scale,
@@ -491,23 +489,23 @@ def _compute(ee, geometry, before_day, after_day, window, threshold):
     geom = ee.Geometry(payload, geodesic=False)
     before_start, before_end = _window(before_day, window)
     after_start, after_end = _window(after_day, window)
+    before_col = _collection(ee, geom, before_start, before_end, _PASS)
+    after_col = _collection(ee, geom, after_start, after_end, _PASS)
     counts = _info(ee.Dictionary({
-        "ascending_before": _collection(ee, geom, before_start, before_end, "ASCENDING").size(),
-        "ascending_after": _collection(ee, geom, after_start, after_end, "ASCENDING").size(),
-        "descending_before": _collection(ee, geom, before_start, before_end, "DESCENDING").size(),
-        "descending_after": _collection(ee, geom, after_start, after_end, "DESCENDING").size(),
+        "before": before_col.size(),
+        "after": after_col.size(),
     })) or {}
-    chosen = _choose_pass(counts)
-    if chosen is None:
+    before_count = int(counts.get("before") or 0)
+    after_count = int(counts.get("after") or 0)
+    if before_count < 1 or after_count < 1:
         raise ToolError(
-            "No Sentinel-1 orbit has scenes in both the dry window "
+            "No descending Sentinel-1 scenes in both the dry window "
             f"({before_start} to {before_end}) and the flood window "
             f"({after_start} to {after_end}). "
             "Ask for a wider window or different dates."
         )
-    after_count, before_count, orbit = chosen
-    before = _tag(ee, _collection(ee, geom, before_start, before_end, orbit))
-    after = _tag(ee, _collection(ee, geom, after_start, after_end, orbit))
+    before = _tag(ee, before_col)
+    after = _tag(ee, after_col)
     scale, speckle = _effort(payload)
     try:
         prepared = _assemble(ee, geom, before, after, threshold, scale, speckle)
@@ -519,7 +517,7 @@ def _compute(ee, geometry, before_day, after_day, window, threshold):
         coarse = min(200, max(scale * 4, 40))
         prepared = _assemble(ee, geom, before, after, threshold, coarse, "light")
     prepared.update({
-        "orbit": orbit,
+        "orbit": _PASS,
         "before_count": before_count,
         "after_count": after_count,
         "before_start": before_start,
@@ -535,9 +533,12 @@ def _area_text(area_km2):
         return "Flooded area could not be reduced for this polygon."
     if area_km2 <= 0:
         return "No pixels passed the flood threshold."
-    if area_km2 < 1:
-        return f"Flooded area is {area_km2:.3f} square kilometers."
-    return f"Flooded area is {area_km2:.2f} square kilometers."
+    hectares = area_km2 * 100
+    if hectares >= 100:
+        return f"Flooded area is {hectares:.0f} hectares ({area_km2:.2f} square kilometers)."
+    if hectares >= 10:
+        return f"Flooded area is {hectares:.0f} hectares."
+    return f"Flooded area is {hectares:.1f} hectares."
 
 
 def _metadata(match, args, prepared):
@@ -555,8 +556,10 @@ def _metadata(match, args, prepared):
         "composite": "mosaic",
         "polarization": _POLARIZATION,
         "orbit": prepared["orbit"],
-        "backscatter_threshold": prepared["backscatter_threshold"],
-        "difference_threshold": prepared["backscatter_threshold"],
+        "difference_threshold": prepared["difference_threshold"],
+        "smoothing_m": 50,
+        "permanent_water": "JRC seasonality >= 10 months removed",
+        "slope": "HydroSHEDS slope below 5 degrees kept",
         "window_start": prepared["after_start"],
         "window_end": prepared["after_end"],
         "before_window_start": prepared["before_start"],
@@ -581,7 +584,7 @@ def _run(args, ctx):
             text=(
                 "One form is on screen for every Sentinel-1 flood parameter: "
                 "flood date (after_date), dry reference date (before_date), "
-                "search window (window_days), and backscatter threshold (difference_threshold). "
+                "search window (window_days), and difference threshold (difference_threshold). "
                 "Stop and wait. Do not call map_flood again and do not ask for these one at a time. "
                 "When the user submits the form, pass all four values in a single map_flood call."
             ),
@@ -609,7 +612,7 @@ def _run(args, ctx):
             window,
             threshold,
         )
-        extra["backscatter_threshold"] = threshold
+        extra["difference_threshold"] = threshold
         return extra
 
     try:
@@ -627,35 +630,51 @@ def _run(args, ctx):
         raise ToolError(_public_ee_error(exc)) from exc
 
     area_km2 = prepared.get("area_km2")
-    orbit = str(prepared.get("orbit") or "").lower()
-    scale = int(prepared.get("scale") or 10)
-    sampled = f" Flooded area was sampled at {scale} m." if scale > 10 else ""
+    scale = int(prepared.get("scale") or 30)
+    sampled = f" Flooded area was sampled at {scale} m."
     covered = (
         f"Dry reference: {prepared['before_count']} Sentinel-1 scene(s) "
         f"between {prepared['before_start']} and {prepared['before_end']}. "
         f"Flood: {prepared['after_count']} Sentinel-1 scene(s) "
         f"between {prepared['after_start']} and {prepared['after_end']}. "
-        f"Orbit: {orbit}. Backscatter threshold: {threshold:g} dB. "
+        f"Descending VH. Difference threshold: {threshold:g}. "
+        f"Permanent water and slopes of 5 degrees or more were removed. "
         f"Source: Sentinel-1 at 10 m for this {match.level}.{sampled}"
     )
-    if prepared.get("tile_url") and area_km2 and area_km2 > 0:
+    compared = prepared.get("before_url") and prepared.get("after_url")
+    if compared:
+        closing = (
+            " Drag the divider on the map to compare before and after. "
+            "Flooded pixels are drawn on the after side."
+        )
+    elif prepared.get("tile_url") and area_km2 and area_km2 > 0:
         closing = " The flood layer is on the map."
     else:
         closing = " The boundary is on the map."
     text = f"{_area_text(area_km2)} Place: {match.display}. {covered}{closing}"
+    meta = _metadata(match, args, prepared)
+    legend = {
+        "label": "Flood",
+        "swatches": [{"color": "#" + _BLUE, "name": "Flooded"}],
+    }
     layers = []
-    if prepared.get("tile_url"):
+    if compared:
+        layers.append({
+            "type": "compare",
+            "before_url": prepared["before_url"],
+            "after_url": prepared["after_url"],
+            "overlay_url": prepared.get("tile_url") or "",
+            "name": "Sentinel-1 flood",
+            "metadata": meta,
+            "legend": legend,
+        })
+    elif prepared.get("tile_url"):
         layers.append({
             "type": "tile",
             "url": prepared["tile_url"],
             "name": "Flood",
-            "metadata": _metadata(match, args, prepared),
-            "legend": {
-                "min": "Flood",
-                "max": "Flood",
-                "colors": ["#" + _BLUE, "#" + _BLUE],
-                "label": "Flood",
-            },
+            "metadata": meta,
+            "legend": legend,
         })
     layers.append(outline_layer(feature))
     return ToolResult(text=text, map_layers=layers)
@@ -666,16 +685,18 @@ register(
         name="map_flood",
         description=(
             "Map Sentinel-1 flood extent for a boundary code and show it on the map. "
-            "Uses the backscatter workflow at 10 m for every admin level: "
+            "Uses descending VH at 10 m for every admin level: "
             "barangay, municipality, province, or region. "
+            "The after mosaic is divided by the before mosaic. "
+            "Permanent water and slopes of 5 degrees or more are removed. "
             "On the first call this shows one form for every parameter at once: "
-            "flood date, dry reference date, search window, and backscatter threshold. "
+            "flood date, dry reference date, search window, and difference threshold. "
             "Pass a date only when the user already named it, so the form can show it. "
             "Leave window_days and difference_threshold unset unless the user already named them. "
             "Stop when the form is showing. Do not ask for the parameters one at a time, "
             "and do not call this again until the user submits the form. "
             "The submitted message lists Flood date, Dry reference date, Search window, "
-            "and Backscatter threshold. Pass all four together in that next call. "
+            "and Difference threshold. Pass all four together in that next call. "
             "Do not call this until resolve_boundary has returned one chosen code. "
             "Do not guess a date, a code, an orbit, or a polarization. "
             "Do not use compute_index or compute_composite for a flood request."

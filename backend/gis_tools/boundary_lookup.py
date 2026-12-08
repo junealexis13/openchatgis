@@ -50,7 +50,7 @@ def _run(args, _ctx):
             "If this is a flood request, call map_flood once with this code. "
             "Pass a date only when the user already named it. "
             "That call shows one form for the flood date, the dry reference date, "
-            "the search window, and the backscatter threshold. Stop after it. Do not call ask_user."
+            "the search window, and the difference threshold. Stop after it. Do not call ask_user."
         )
     else:
         advice = (

@@ -34,7 +34,7 @@
     };
   </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=8">
+  <link rel="stylesheet" href="/static/css/app.css?v=9">
 </head>
 <body class="h-full text-sm text-paper bg-ink">
   <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -70,7 +70,7 @@
         <button type="button" id="about-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
       <div class="overflow-auto px-4 py-3 leading-relaxed text-justify text-paper space-y-4">
-        <p>An email and a password are required. Sign-up also asks for a name, an organization, and a role. The account is held by Supabase, and no confirmation email is sent. The interface is arranged as a chat pane situated beneath the map canvas. The language model itself is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor follows the default saved on the account for that administrative level. The cloud-cover limit, the cloud mask, and the backscatter threshold are saved with the account as well.</p>
+        <p>An email and a password are required. Sign-up also asks for a name, an organization, and a role. The account is held by Supabase, and no confirmation email is sent. The interface is arranged as a chat pane situated beneath the map canvas. The language model itself is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor follows the default saved on the account for that administrative level. The cloud-cover limit, the cloud mask, and the flood ratio are saved with the account as well.</p>
         <p>The supported means of running the application is Docker. The image is built on Python 3.12. The <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.venv</code> present in this repository belongs to an earlier interpreter and is not the environment utilized by the container.</p>
 
         <section>
@@ -102,7 +102,7 @@ docker compose up --build</pre>
           <h3 class="text-sm font-semibold mb-1">Ask for an index or a composite</h3>
           <p>A request may be phrased in the following manner: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">NDVI of Barangay San Antonio, Makati</code></p>
           <p class="mt-2">The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance <code class="font-mono text-xs bg-ink text-paper px-1 rounded">2024-03-15</code>, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.</p>
-          <p class="mt-2">The source follows the account default for that level. The starting defaults are Sentinel-2 at 10 m for a barangay, Landsat 8/9 at 30 m for a municipality, and MODIS at 500 m for a province or a region. Flood extent uses Sentinel-1 at 10 m for every administrative level. The chat asks once for the flood date, the dry reference date, the search window, and the backscatter threshold, and each field says what it is for.</p>
+          <p class="mt-2">The source follows the account default for that level. The starting defaults are Sentinel-2 at 10 m for a barangay, Landsat 8/9 at 30 m for a municipality, and MODIS at 500 m for a province or a region. Flood extent uses Sentinel-1 VH descending at 10 m for every administrative level. The chat asks once for the flood date, the dry reference date, the search window, and the difference threshold. The after image is divided by the before image. Permanent water and slopes of 5 degrees or more are removed. A divider on the map compares the two periods.</p>
         </section>
 
         <section>
@@ -175,7 +175,7 @@ docker compose up --build</pre>
 
         <section>
           <h3 class="text-sm font-semibold mb-1">Notes</h3>
-          <p>Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. LLM keys are not kept in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code>.</p>
+          <p>Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the basemap, and for the Earth Engine tiles. The basemap can be OpenStreetMap, Google Hybrid, or Esri imagery. LLM keys are not kept in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code>.</p>
           <p class="mt-2">The privacy policy is served at <a href="/privacy" class="underline">/privacy</a>, and the terms of use are served at <a href="/terms" class="underline">/terms</a>. The said pages describe this running copy. They are separate from the license that governs the copying of the source.</p>
           <p class="mt-2">The public repository, in which the source of the software is published, is <a href="{{ source_url }}" class="underline break-all" target="_blank" rel="noopener noreferrer">{{ source_url }}</a>.</p>
           <p class="mt-2">Further static files, among them fonts, icons, and a local copy of Leaflet, may be placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/vendor/</code>. As it stands, the page loads Tailwind and Leaflet from their respective CDNs.</p>
@@ -288,10 +288,10 @@ docker compose up --build</pre>
               <input id="lookup-mask" type="checkbox">
               Mask clouds, shadow, and cirrus
             </label>
-            <label class="block mb-3">Backscatter threshold (dB)
-              <input id="lookup-backscatter" type="number" min="-100" max="100" step="0.01" inputmode="decimal" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
+            <label class="block mb-3">Flood ratio
+              <input id="lookup-backscatter" type="number" min="1" max="5" step="0.01" inputmode="decimal" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
             </label>
-            <p class="text-muted mb-3">Flood where the Sentinel-1 change, flood minus dry, is below this value. The default is -0.17.</p>
+            <p class="text-muted mb-3">A pixel is flooded where the after Sentinel-1 mosaic divided by the before mosaic is above this value. Permanent water and slopes of 5 degrees or more are removed. The default is 1.15.</p>
             <div id="lookup-sources"></div>
             <button type="button" id="lookup-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50">Save</button>
           </fieldset>
@@ -340,6 +340,6 @@ docker compose up --build</pre>
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=24"></script>
+  <script type="module" src="/static/js/app.js?v=25"></script>
 </body>
 </html>
