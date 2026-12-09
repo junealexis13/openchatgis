@@ -20,6 +20,7 @@ services:
       LEGAL_CONTACT: ${LEGAL_CONTACT:-June Alexis}
       PROJECT_URL: ${PROJECT_URL:-}
       SUPABASE_AUTH_PUBKEY: ${SUPABASE_AUTH_PUBKEY:-}
+      SUPABASE_AUTH_SECRET: ${SUPABASE_AUTH_SECRET:-}
     entrypoint: ["/app/scripts/docker-entrypoint.sh"]
     command: ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "120"]
     volumes:
