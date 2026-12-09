@@ -7,19 +7,22 @@
 <p>If you download the source and run a copy of your own, that copy is yours to look after. Read this page, put a contact you actually read, and publish your own page before you offer that copy to anyone else.</p>
 
 <h2>1. Your account</h2>
-<p>When you sign up, this app will ask for your name, your organization, your role, your email, and a password. You may also leave a short note about why you are here. Supabase keeps that account. This app does not send a confirmation email, and it does not keep a copy of your password. The cloud-cover limit, the cloud mask, the flood ratio, and the satellite chosen for each administrative level are saved with the account.</p>
+<p>When you sign up, this app will ask for your name, your organization, your role, your email, and a password. 
+  You may also leave a short note about why you are here. Supabase keeps that account. 
+  This app does not send a confirmation email, and it does not keep a copy of your password. 
+  The only information this app saves to the database are your config settings e.g. cloud-cover limit, the cloud mask, the flood ratio, and the satellite chosen for each administrative level.
 
 <h2>2. What stays in your browser</h2>
-<p>These stay in this browser until you clear them, or until you use the clear controls in Settings:</p>
+<p>These stay in this browser until you clear the browser's data, or until you use the clear controls in Settings:</p>
 <ul>
   <li>The model you chose, and your API key.</li>
   <li>Your chats.</li>
   <li>Your Earth Engine connection, and the Cloud project id you type.</li>
 </ul>
-<p>While you are connecting Google, a short-lived value stays in the browser until that sign-in finishes. After you sign in here, the site keeps a session cookie so it knows it is you. That cookie is only for this site. This app does not use it to follow you anywhere else.</p>
+<p>While you are connecting Google, a short-lived information stays in the browser until that sign-in finishes. After you sign in here, the site keeps a session cookie so it knows it is you. That cookie is only for this site. This app does not use it to follow you anywhere else.</p>
 
 <h2>3. What this app receives</h2>
-<p>When you send a message, your browser sends the conversation, your API key, and the Earth Engine credential you connected. This app uses them for that request, and it does not save them. Your email, your password, and what you entered at sign-up go to Supabase, which stores the account. This app keeps the session in the cookie. It does not keep the password or those details.</p>
+<p>When you send a message, your browser sends the conversation, your API key, and the Earth Engine credential you connected. This app uses them for that request, and it wasnt saved to the database. Your email, your password, and what you entered at sign-up go to Supabase, which stores the account. This app keeps the session in the cookie. It does not keep the password or those details.</p>
 <p>A request sits in memory only while it is being handled. This app takes keys and credentials out of error messages before anything is written down. A machine in front of the site may still keep a record of requests if someone set it up to do that. This app does not turn that on.</p>
 
 <h2>4. Google</h2>

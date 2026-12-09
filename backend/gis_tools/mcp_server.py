@@ -35,7 +35,13 @@ def _index(
     max_cloud: int | None = None,
     sensor: str = "",
 ) -> str:
-    """Compute NDVI, EVI, SAVI, or NDMI for a boundary code. Needs a YYYY-MM-DD date."""
+    """Compute one spectral index for a boundary code. Needs a YYYY-MM-DD date.
+
+    Vegetation: ndvi, evi, savi, mvi, cmri, mmri, lai.
+    Moisture: ndmi, msi, nmdi.
+    Water: mndwi, ndwi, awei.
+    Physical assessment: ndbi, isa.
+    """
     args = {
         "index": index,
         "code": code,
@@ -99,7 +105,11 @@ def _build():
         server = FastMCP(
             "openchatgis",
             instructions=(
-                "Philippines boundary lookup, spectral indices (NDVI, EVI, SAVI, NDMI), "
+                "Philippines boundary lookup, spectral indices "
+                "(vegetation: NDVI, EVI, SAVI, MVI, CMRI, MMRI, LAI; "
+                "moisture: NDMI, MSI, NMDI; "
+                "water: MNDWI, NDWI, AWEI; "
+                "physical assessment: NDBI, ISA), "
                 "color composites (RGB, false color, agriculture, geology), "
                 "and Sentinel-1 flood extent at any admin level."
             ),

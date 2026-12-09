@@ -26,9 +26,6 @@ _PASS = "DESCENDING"
 _BLUE = "0000FF"
 _WATER = "JRC/GSW1_4/GlobalSurfaceWater"
 _DEM = "WWF/HydroSHEDS/03VFDEM"
-_SAR_VIS = {"min": -25, "max": 0, "gamma": 1.2}
-
-
 class FloodArgs(BaseModel):
     code: str = Field(description="Boundary code returned by resolve_boundary in this turn. Any admin level.")
     after_date: str = Field(
@@ -428,7 +425,7 @@ def _flood_mask(ee, before_mosaic, after_mosaic, threshold, speckle):
         # region is what makes Earth Engine drop the connection.
         flooded = flooded.focal_min(20, "circle", "meters").focal_max(20, "circle", "meters")
     slope = ee.Terrain.slope(ee.Image(_DEM))
-    return flooded.updateMask(slope.lt(5)).selfMask(), before_view, after_view
+    return flooded.updateMask(slope.lt(5)).selfMask()
 
 
 def _tile(image, vis):
@@ -439,22 +436,16 @@ def _tile(image, vis):
 
 
 def _flood_paint(ee, flooded):
-    """Opaque blue where the mask is flooded, transparent everywhere else.
-
-    A palette stretch of a 0/1 mask was coming back as an empty tile, so the
-    after side of the swipe never showed the flood. These pixels are already
-    blue; the map only has to draw 0..255.
-    """
-    return ee.Image.constant([0, 0, 255]).byte().updateMask(flooded.unmask(0))
+    """Opaque blue where the mask is flooded, transparent everywhere else."""
+    bit = flooded.gt(0).selfMask()
+    return ee.Image.constant([0, 0, 255]).byte().updateMask(bit.mask())
 
 
 def _assemble(ee, geom, before, after, threshold, scale, speckle):
     # Clip before the focal kernel so a province is not smoothed at full scene size.
     before_mosaic = before.mosaic().clip(geom)
     after_mosaic = after.mosaic().clip(geom)
-    flooded, before_view, after_view = _flood_mask(
-        ee, before_mosaic, after_mosaic, threshold, speckle
-    )
+    flooded = _flood_mask(ee, before_mosaic, after_mosaic, threshold, speckle)
     # One attempt here. A dropped connection is retried once, at a coarser step,
     # by the caller. Retrying this same graph first is what makes production hang.
     stats = ee.Image.pixelArea().updateMask(flooded.mask()).reduceRegion(
@@ -481,15 +472,14 @@ def _assemble(ee, geom, before, after, threshold, scale, speckle):
         scenes.extend(_scene_rows(listed.get("after_dates"), listed.get("after_assets"), "after"))
     except Exception:
         scenes = []
-    # min equal to max on a one-color palette leaves these tiles blank.
+    # Only the flood mask is shown on the map. Before/after SAR stays off the
+    # canvas; scene lists and windows still come from the mosaics above.
     overlay = _tile(
         _flood_paint(ee, flooded),
         {"min": 0, "max": 255, "format": "png"},
     )
     return {
         "tile_url": overlay,
-        "before_url": _tile(before_view, _SAR_VIS),
-        "after_url": _tile(after_view, _SAR_VIS),
         "area_km2": area_km2,
         "scenes": scenes,
         "scale": scale,
@@ -597,7 +587,7 @@ def _run(args, ctx):
         threshold = _resolve_threshold(ctx, args.difference_threshold)
         return ToolResult(
             text=(
-                "One form is on screen for every Sentinel-1 flood parameter: "
+                "The flood form is in the inputs panel for every Sentinel-1 parameter: "
                 "flood date (after_date), dry reference date (before_date), "
                 "search window (window_days), and difference threshold (difference_threshold). "
                 "Stop and wait. Do not call map_flood again and do not ask for these one at a time. "
@@ -656,13 +646,9 @@ def _run(args, ctx):
         f"Permanent water and slopes of 5 degrees or more were removed. "
         f"Source: Sentinel-1 at 10 m for this {match.level}.{sampled}"
     )
-    compared = prepared.get("before_url") and prepared.get("after_url")
-    if compared:
-        closing = (
-            " Drag the divider on the map to compare before and after. "
-            "Flooded pixels are drawn on the after side."
-        )
-    elif prepared.get("tile_url") and area_km2 and area_km2 > 0:
+    if prepared.get("tile_url") and area_km2 and area_km2 > 0:
+        closing = " The flood layer is on the map. Use the opacity slider to fade it."
+    elif prepared.get("tile_url"):
         closing = " The flood layer is on the map."
     else:
         closing = " The boundary is on the map."
@@ -673,17 +659,7 @@ def _run(args, ctx):
         "swatches": [{"color": "#" + _BLUE, "name": "Flooded"}],
     }
     layers = []
-    if compared:
-        layers.append({
-            "type": "compare",
-            "before_url": prepared["before_url"],
-            "after_url": prepared["after_url"],
-            "overlay_url": prepared.get("tile_url") or "",
-            "name": "Sentinel-1 flood",
-            "metadata": meta,
-            "legend": legend,
-        })
-    elif prepared.get("tile_url"):
+    if prepared.get("tile_url"):
         layers.append({
             "type": "tile",
             "url": prepared["tile_url"],

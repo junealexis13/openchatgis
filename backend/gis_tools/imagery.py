@@ -49,7 +49,7 @@ def date_request(product, value):
     if not text:
         return ToolResult(
             text=(
-                f"A date is required for {product}. A date picker is on screen. "
+                f"A date is required for {product}. A date picker is in the inputs panel. "
                 "Stop and wait for the user. Do not guess a date."
             ),
             prompt=prompt,
@@ -59,7 +59,7 @@ def date_request(product, value):
     except ValueError:
         return ToolResult(
             text=(
-                "date must be YYYY-MM-DD. A date picker is on screen. "
+                "date must be YYYY-MM-DD. A date picker is in the inputs panel. "
                 "Stop and wait for the user. Do not guess."
             ),
             prompt=prompt,

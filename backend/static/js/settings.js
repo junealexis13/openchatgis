@@ -364,11 +364,82 @@ export function initSettings(providers) {
       showLookupMessage("");
     } catch (err) {
       showLookupMessage(err.message || "Could not load lookup defaults.");
+      paintIndexGroups(null);
       if (lookupFields) lookupFields.disabled = true;
     }
   }
 
+  function paintIndexGroups(catalog) {
+    const host = document.getElementById("index-groups");
+    if (!host) return;
+    host.replaceChildren();
+    const groups = catalog && catalog.indices;
+    if (!Array.isArray(groups) || !groups.length) {
+      const note = document.createElement("p");
+      note.className = "text-muted";
+      note.textContent = "Could not load the index guide.";
+      host.append(note);
+      return;
+    }
+    for (const group of groups) {
+      const details = document.createElement("details");
+      details.className = "index-group mb-2";
+      const summary = document.createElement("summary");
+      summary.className = "text-sm font-semibold text-brass py-1";
+      summary.textContent = group.label || "";
+      details.append(summary);
+      const list = document.createElement("div");
+      list.className = "mt-1 mb-2";
+      for (const item of group.indices || []) {
+        const row = document.createElement("article");
+        row.className = "index-guide";
+        const name = document.createElement("h3");
+        name.className = "text-sm font-semibold";
+        name.textContent = item.label || "";
+        row.append(name);
+        if (item.use) {
+          const use = document.createElement("p");
+          use.className = "text-xs leading-relaxed mt-1";
+          use.textContent = item.use;
+          row.append(use);
+        }
+        const formulaLabel = document.createElement("p");
+        formulaLabel.className = "text-xs font-semibold mt-2";
+        formulaLabel.textContent = "Formula";
+        row.append(formulaLabel);
+        const equation = document.createElement("p");
+        equation.className = "text-xs leading-relaxed";
+        equation.textContent = item.equation || "";
+        row.append(equation);
+        if (item.source) {
+          const source = document.createElement("p");
+          source.className = "index-source text-muted mt-1";
+          appendCitation(source, item.source);
+          row.append(source);
+        }
+        list.append(row);
+      }
+      details.append(list);
+      host.append(details);
+    }
+  }
+
+  function appendCitation(node, source) {
+    const parts = String(source).split("*");
+    parts.forEach((part, index) => {
+      if (!part) return;
+      if (index % 2 === 1) {
+        const title = document.createElement("em");
+        title.textContent = part;
+        node.append(title);
+      } else {
+        node.append(document.createTextNode(part));
+      }
+    });
+  }
+
   function paintLookup(lookup, catalog, signedIn) {
+    paintIndexGroups(catalog);
     if (!lookup || !catalog) return;
     lookupCloud.value = String(lookup.cloud_cover ?? 20);
     lookupMask.checked = lookup.mask_clouds !== false;

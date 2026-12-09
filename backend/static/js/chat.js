@@ -62,6 +62,8 @@ const TOOL_LABELS = {
 
 export function initChat({ settings, map }) {
   const transcript = document.getElementById("transcript");
+  const promptPane = document.getElementById("prompt-pane");
+  const promptSlot = document.getElementById("prompt-slot");
   const list = document.getElementById("chat-list");
   const form = document.getElementById("composer");
   const input = document.getElementById("input");
@@ -75,6 +77,7 @@ export function initChat({ settings, map }) {
     activeId = chats[0]?.id || createChat().id;
   }
   let running = false;
+  let workNode = null;
   settings.onChange(() => {
     const chat = active();
     if (!chat) return;
@@ -87,7 +90,7 @@ export function initChat({ settings, map }) {
   ensureSession(active());
 
   renderList();
-  renderTranscript();
+  renderTranscript({ smooth: false });
 
   newChatBtn.addEventListener("click", startFreshSession);
 
@@ -121,7 +124,7 @@ export function initChat({ settings, map }) {
     setBusy(true);
     map.clearOverlays();
     renderList();
-    renderTranscript();
+    renderTranscript({ smooth: true });
     const pending = showPending("working");
     try {
       await streamChat(
@@ -146,7 +149,7 @@ export function initChat({ settings, map }) {
     setBusy(false);
     save();
     renderList();
-    renderTranscript();
+    renderTranscript({ smooth: true });
     input.focus();
   }
 
@@ -159,7 +162,7 @@ export function initChat({ settings, map }) {
       } else {
         chat.messages.push({ role: "assistant", content: data.text, open: true });
       }
-      renderTranscript();
+      renderTranscript({ smooth: true });
     } else if (event === "tool") {
       pending.remove();
       const labels = TOOL_LABELS[data.name] || { start: data.name, done: data.name };
@@ -186,39 +189,64 @@ export function initChat({ settings, map }) {
           chat.messages.push(message);
         }
       }
-      renderTranscript();
+      renderTranscript({
+        smooth: true,
+        attention: data.state === "wait",
+      });
     } else if (event === "prompt" && data) {
+      pending.remove();
       chat.messages.push({ role: "prompt", prompt: data, answered: null });
-      renderTranscript();
+      renderTranscript({ smooth: true, attention: true });
     } else if (event === "map" && Array.isArray(data.layers)) {
       for (const layer of data.layers) map.apply(layer);
       map.invalidate();
     } else if (event === "error") {
       pending.remove();
       chat.messages.push({ role: "error", content: data.message || "Chat failed." });
-      renderTranscript();
+      renderTranscript({ smooth: true });
     } else if (event === "done") {
       pending.remove();
       for (const item of chat.messages) delete item.open;
       save();
+      const chatHasPrompt = chat.messages.some(
+        (message) => message.role === "prompt" && message.answered == null,
+      );
+      if (chatHasPrompt) attentionToInputs();
     }
   }
 
   function showPending(text) {
-    const node = renderLiveStatus(text);
-    transcript.appendChild(node);
+    clearWorkNode();
+    workNode = renderLiveStatus(text);
+    transcript.appendChild(workNode);
+    scrollTranscript(true);
     return {
       remove() {
-        stopLiveNode(node);
-        node.remove();
+        clearWorkNode();
       },
     };
+  }
+
+  function clearWorkNode() {
+    if (!workNode) return;
+    stopLiveNode(workNode);
+    workNode.remove();
+    workNode = null;
   }
 
   function appendLocal(message) {
     active().messages.push(message);
     save();
-    renderTranscript();
+    renderTranscript({ smooth: true });
+  }
+
+  function scrollTranscript(smooth) {
+    const top = transcript.scrollHeight;
+    if (smooth && typeof transcript.scrollTo === "function") {
+      transcript.scrollTo({ top, behavior: "smooth" });
+      return;
+    }
+    transcript.scrollTop = top;
   }
 
   function active() {
@@ -264,27 +292,110 @@ export function initChat({ settings, map }) {
         map.clearOverlays();
         save();
         renderList();
-        renderTranscript();
+        renderTranscript({ smooth: false });
       });
       list.appendChild(button);
     }
   }
 
-  function renderTranscript() {
-    stopLiveStatuses();
-    transcript.innerHTML = "";
+  function renderPromptSidebar(chat, options = {}) {
+    if (!promptSlot || !promptPane) return;
+    promptSlot.replaceChildren();
+    const open = (chat?.messages || []).filter(
+      (message) => message.role === "prompt" && message.answered == null,
+    );
+    const hasOpen = open.length > 0;
+    promptPane.classList.toggle("is-empty", !hasOpen);
+    promptPane.classList.toggle("has-prompt", hasOpen);
+    for (const message of open) promptSlot.appendChild(renderPrompt(message));
+    if (hasOpen && options.attention) attentionToInputs();
+    else if (!hasOpen) clearInputAttention();
+  }
+
+  function attentionToInputs() {
+    if (!promptPane) return;
+    promptPane.classList.remove("is-attention");
+    // Restart the cue if another prompt arrives in the same session.
+    void promptPane.offsetWidth;
+    promptPane.classList.add("is-attention");
+    const heading = promptPane.querySelector("[data-prompt-heading]");
+    if (heading) heading.textContent = "Inputs needed";
+    const focusable = promptSlot.querySelector(
+      "input:not([disabled]), button:not([disabled])",
+    );
+    if (focusable && typeof focusable.focus === "function") {
+      try {
+        focusable.focus({ preventScroll: true });
+      } catch (_err) {
+        focusable.focus();
+      }
+    }
+    if (typeof promptPane.scrollIntoView === "function") {
+      promptPane.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    }
+  }
+
+  function clearInputAttention() {
+    if (!promptPane) return;
+    promptPane.classList.remove("is-attention");
+    const heading = promptPane.querySelector("[data-prompt-heading]");
+    if (heading) heading.textContent = "Inputs";
+  }
+
+  function renderTranscript(options = {}) {
+    const smooth = Boolean(options.smooth);
     const chat = active();
+    renderPromptSidebar(chat, options);
+
+    // Keep in-progress status nodes alive across re-renders so typewriter and
+    // pulse animations are not restarted (or wiped) on every SSE event.
+    const preserved = new Map();
+    for (const node of transcript.querySelectorAll(".tool-line.is-live")) {
+      if (node === workNode) continue;
+      const key = node.getAttribute("aria-label") || "";
+      if (!key || preserved.has(key)) continue;
+      preserved.set(key, node);
+      node.remove();
+    }
+    if (workNode && workNode.parentNode) workNode.remove();
+
+    const keepStops = new Set();
+    for (const node of preserved.values()) {
+      if (typeof node._stopLive === "function") keepStops.add(node._stopLive);
+    }
+    if (workNode && typeof workNode._stopLive === "function") {
+      keepStops.add(workNode._stopLive);
+    }
+    stopLiveStatusesExcept(keepStops);
+
+    transcript.innerHTML = "";
     if (!chat || chat.messages.length === 0) {
       const hint = document.createElement("div");
       hint.className = "text-muted text-sm";
       hint.textContent = "Ask for a boundary, an index, or a composite. Example: NDVI of Barangay San Antonio, Makati.";
       transcript.appendChild(hint);
+      if (workNode && running) transcript.appendChild(workNode);
+      scrollTranscript(smooth);
       return;
     }
     for (const message of chat.messages) {
-      transcript.appendChild(message.role === "prompt" ? renderPrompt(message) : renderText(message));
+      if (message.role === "prompt") continue;
+      if (message.role === "tool" && message.pending) {
+        const key = message.content || "";
+        const kept = preserved.get(key);
+        if (kept) {
+          transcript.appendChild(kept);
+          preserved.delete(key);
+        } else {
+          transcript.appendChild(renderLiveStatus(key));
+        }
+        continue;
+      }
+      transcript.appendChild(renderText(message));
     }
-    transcript.scrollTop = transcript.scrollHeight;
+    for (const node of preserved.values()) stopLiveNode(node);
+    if (workNode && running) transcript.appendChild(workNode);
+    scrollTranscript(smooth);
   }
 
   function choose(message, value) {
@@ -302,12 +413,25 @@ export function initChat({ settings, map }) {
     if (message.role === "tool") {
       return message.pending ? renderLiveStatus(message.content || "") : renderSettledStatus(message);
     }
+    if (message.role === "assistant") {
+      const row = document.createElement("div");
+      row.className = "ai-reply";
+      const logo = document.createElement("img");
+      logo.className = "ai-reply-logo";
+      logo.src = "/static/image/aichatlogo.png";
+      logo.alt = "";
+      logo.width = 28;
+      logo.height = 28;
+      const body = document.createElement("div");
+      body.className = "ai-reply-body";
+      body.textContent = message.content || "";
+      row.append(logo, body);
+      return row;
+    }
     const node = document.createElement("div");
     node.className = message.role === "user"
       ? "bg-raised border border-line rounded px-2 py-2 mb-2 ml-auto max-w-[85%] whitespace-pre-wrap text-paper"
-      : message.role === "assistant"
-        ? "mb-2 whitespace-pre-wrap text-paper"
-        : "text-clay text-sm mb-2";
+      : "text-clay text-sm mb-2";
     node.textContent = message.content || "";
     return node;
   }
@@ -410,11 +534,9 @@ export function initChat({ settings, map }) {
       : "choice";
     const closed = message.answered != null;
     const node = document.createElement("div");
-    node.className = kind === "form"
-      ? "mb-2 p-2 border border-line rounded bg-raised text-paper"
-      : "mb-2 p-2 border border-line rounded bg-raised text-paper max-w-[85%]";
+    node.className = "prompt-card";
     const label = document.createElement("div");
-    label.className = "mb-2 text-sm";
+    label.className = "mb-2 text-sm font-medium";
     label.textContent = String(prompt.label || "Choose").slice(0, 180);
     node.appendChild(label);
     if (kind === "form") {
@@ -494,7 +616,7 @@ export function initChat({ settings, map }) {
     if (!current || current.messages.length > 0) createChat();
     map.reset();
     renderList();
-    renderTranscript();
+    renderTranscript({ smooth: false });
     input.focus();
   }
 
@@ -620,8 +742,15 @@ function stopLiveNode(node) {
 }
 
 function stopLiveStatuses() {
-  for (const stop of liveStops) stop();
-  liveStops.clear();
+  stopLiveStatusesExcept(new Set());
+}
+
+function stopLiveStatusesExcept(keep) {
+  for (const stop of [...liveStops]) {
+    if (keep && keep.has(stop)) continue;
+    stop();
+    liveStops.delete(stop);
+  }
 }
 
 function closePrompts(chat) {

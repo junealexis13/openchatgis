@@ -1,6 +1,7 @@
 const HOME = [12.3, 122];
 const HOME_ZOOM = 5;
 const BASEMAP_KEY = "openchatgis.basemap";
+const OPACITY_DEFAULT = 0.85;
 const BASEMAPS = [
   {
     id: "osm",
@@ -8,7 +9,7 @@ const BASEMAPS = [
     url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19,
-    dark: true,
+    reference: true,
   },
   {
     id: "hybrid",
@@ -17,7 +18,7 @@ const BASEMAPS = [
     subdomains: ["0", "1", "2", "3"],
     attribution: "&copy; Google",
     maxZoom: 20,
-    dark: false,
+    reference: false,
   },
   {
     id: "esri",
@@ -25,24 +26,40 @@ const BASEMAPS = [
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attribution: '&copy; <a href="https://www.esri.com/">Esri</a>',
     maxZoom: 19,
-    dark: false,
+    reference: false,
   },
 ];
+
+function currentTheme() {
+  const theme = document.documentElement.dataset.theme;
+  return theme === "light" ? "light" : "dark";
+}
+
+function boundaryColor() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue("--boundary").trim();
+  return value || (currentTheme() === "light" ? "#1c1b19" : "#eceae4");
+}
 
 export function initMap(element, legendEl) {
   const map = L.map(element, { zoomControl: true, maxZoom: 20 }).setView(HOME, HOME_ZOOM);
   const basemapPane = map.createPane("basemap");
   basemapPane.style.zIndex = "100";
-  const beforePane = map.createPane("compare-before");
-  const afterPane = map.createPane("compare-after");
-  beforePane.style.zIndex = "200";
-  afterPane.style.zIndex = "210";
 
   let basemapLayer = null;
-  let compare = null;
+  let activeBasemapId = BASEMAPS[0].id;
+  let imageryOpacity = OPACITY_DEFAULT;
+  const overlays = [];
+  const imageryLayers = [];
+  const boundaryLayers = [];
 
   function basemapById(id) {
     return BASEMAPS.find((item) => item.id === id) || BASEMAPS[0];
+  }
+
+  function syncBasemapFilter() {
+    const spec = basemapById(activeBasemapId);
+    const darken = Boolean(spec.reference) && currentTheme() === "dark";
+    basemapPane.classList.toggle("is-reference", darken);
   }
 
   function setBasemap(id) {
@@ -55,7 +72,8 @@ export function initMap(element, legendEl) {
       pane: "basemap",
       referrerPolicy: "strict-origin-when-cross-origin",
     }).addTo(map);
-    basemapPane.classList.toggle("is-reference", Boolean(spec.dark));
+    activeBasemapId = spec.id;
+    syncBasemapFilter();
     try {
       localStorage.setItem(BASEMAP_KEY, spec.id);
     } catch (err) {
@@ -95,107 +113,66 @@ export function initMap(element, legendEl) {
   });
   map.addControl(new BasemapControl());
 
-  const overlays = [];
+  const opacityRoot =
+    element.parentElement?.querySelector("#layer-opacity") ||
+    (() => {
+      const node = document.createElement("div");
+      node.id = "layer-opacity";
+      node.className = "hidden layer-opacity";
+      const corner = element.parentElement?.querySelector(".map-corner") || element;
+      corner.appendChild(node);
+      return node;
+    })();
+  opacityRoot.className = "hidden layer-opacity";
+  opacityRoot.replaceChildren();
 
-  function layoutCompare() {
-    if (!compare) return;
-    const ratio = compare.ratio;
-    const percent = ratio * 100;
-    beforePane.style.clipPath = `inset(0 ${100 - percent}% 0 0)`;
-    afterPane.style.clipPath = `inset(0 0 0 ${percent}%)`;
-    compare.divider.style.left = `${percent}%`;
-    compare.beforeTag.style.left = `max(52px, calc(${percent}% - 78px))`;
-    compare.afterTag.style.left = `min(calc(100% - 72px), calc(${percent}% + 16px))`;
-    compare.divider.setAttribute("aria-valuenow", String(Math.round(percent)));
+  const opacityLabel = document.createElement("label");
+  opacityLabel.className = "layer-opacity-label";
+  opacityLabel.htmlFor = "layer-opacity-range";
+  opacityLabel.textContent = "Opacity";
+  const opacityValue = document.createElement("span");
+  opacityValue.className = "layer-opacity-value";
+  opacityValue.textContent = String(Math.round(imageryOpacity * 100));
+  const opacityInput = document.createElement("input");
+  opacityInput.id = "layer-opacity-range";
+  opacityInput.type = "range";
+  opacityInput.min = "0";
+  opacityInput.max = "100";
+  opacityInput.step = "1";
+  opacityInput.value = String(Math.round(imageryOpacity * 100));
+  opacityInput.setAttribute("aria-label", "Layer opacity");
+  opacityInput.addEventListener("input", () => {
+    setImageryOpacity(Number(opacityInput.value) / 100);
+  });
+  const opacityHead = document.createElement("div");
+  opacityHead.className = "layer-opacity-head";
+  opacityHead.append(opacityLabel, opacityValue);
+  opacityRoot.append(opacityHead, opacityInput);
+  L.DomEvent.disableClickPropagation(opacityRoot);
+  L.DomEvent.disableScrollPropagation(opacityRoot);
+
+  function setImageryOpacity(next) {
+    imageryOpacity = Math.min(1, Math.max(0, Number(next) || 0));
+    const percent = Math.round(imageryOpacity * 100);
+    opacityInput.value = String(percent);
+    opacityValue.textContent = String(percent);
+    for (const layer of imageryLayers) layer.setOpacity(imageryOpacity);
   }
 
-  function setCompareRatio(next) {
-    if (!compare) return;
-    compare.ratio = Math.min(1, Math.max(0, next));
-    layoutCompare();
-  }
-
-  function clearCompare() {
-    if (compare) {
-      for (const layer of compare.layers) map.removeLayer(layer);
-      compare.root.remove();
-      compare = null;
+  function syncOpacityControl() {
+    if (!imageryLayers.length) {
+      opacityRoot.classList.add("hidden");
+      return;
     }
-    beforePane.style.clipPath = "";
-    afterPane.style.clipPath = "";
-  }
-
-  function showCompare(layer) {
-    clearCompare();
-    const layers = [
-      L.tileLayer(layer.before_url, { pane: "compare-before", maxZoom: 19, zIndex: 1 }),
-      L.tileLayer(layer.after_url, { pane: "compare-after", maxZoom: 19, zIndex: 1 }),
-    ];
-    if (layer.overlay_url) {
-      layers.push(L.tileLayer(layer.overlay_url, {
-        pane: "compare-after",
-        opacity: 1,
-        maxZoom: 19,
-        zIndex: 20,
-      }));
-    }
-    for (const item of layers) item.addTo(map);
-
-    const root = document.createElement("div");
-    root.className = "compare-ui";
-    const beforeTag = document.createElement("span");
-    beforeTag.className = "compare-tag compare-tag-before";
-    beforeTag.textContent = "Before";
-    const afterTag = document.createElement("span");
-    afterTag.className = "compare-tag compare-tag-after";
-    afterTag.textContent = "After";
-    const divider = document.createElement("div");
-    divider.className = "compare-divider";
-    divider.tabIndex = 0;
-    divider.setAttribute("role", "slider");
-    divider.setAttribute("aria-label", "Compare before and after");
-    divider.setAttribute("aria-valuemin", "0");
-    divider.setAttribute("aria-valuemax", "100");
-    divider.setAttribute("aria-valuenow", "50");
-    const grip = document.createElement("span");
-    grip.className = "compare-grip";
-    divider.appendChild(grip);
-    root.append(beforeTag, afterTag, divider);
-    element.appendChild(root);
-
-    compare = { layers, root, divider, beforeTag, afterTag, ratio: 0.5 };
-    layoutCompare();
-
-    const ratioFromEvent = (event) => {
-      const rect = element.getBoundingClientRect();
-      if (!rect.width) return;
-      setCompareRatio((event.clientX - rect.left) / rect.width);
-    };
-    divider.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      divider.setPointerCapture(event.pointerId);
-      ratioFromEvent(event);
-    });
-    divider.addEventListener("pointermove", (event) => {
-      if (!divider.hasPointerCapture(event.pointerId)) return;
-      event.preventDefault();
-      ratioFromEvent(event);
-    });
-    divider.addEventListener("keydown", (event) => {
-      const step = event.shiftKey ? 0.1 : 0.02;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setCompareRatio(compare.ratio + (event.key === "ArrowRight" ? step : -step));
-    });
-    L.DomEvent.disableClickPropagation(divider);
-    L.DomEvent.disableScrollPropagation(root);
+    opacityRoot.classList.remove("hidden");
+    setImageryOpacity(imageryOpacity);
   }
 
   function clearOverlays() {
     while (overlays.length) map.removeLayer(overlays.pop());
-    clearCompare();
+    imageryLayers.length = 0;
+    boundaryLayers.length = 0;
+    syncOpacityControl();
     legendEl.classList.add("hidden");
     legendEl.innerHTML = "";
     hideMetadata();
@@ -206,30 +183,40 @@ export function initMap(element, legendEl) {
     map.setView(HOME, HOME_ZOOM);
   }
 
+  function outlineStyle(base) {
+    return {
+      color: boundaryColor(),
+      weight: base?.weight ?? 2,
+      fill: false,
+      opacity: 1,
+    };
+  }
+
+  function restyleBoundaries() {
+    const style = outlineStyle();
+    for (const layer of boundaryLayers) {
+      if (layer.setStyle) layer.setStyle(style);
+    }
+  }
+
   function apply(layer) {
     if (!layer || !layer.type) return;
     if (layer.type === "geojson" && layer.geojson) {
       const group = L.geoJSON(layer.geojson, {
-        style: layer.style || { color: "#eceae4", weight: 2, fill: false },
+        style: outlineStyle(layer.style),
         onEachFeature(feature, leafletLayer) {
           const name = feature?.properties?.name;
           if (name) leafletLayer.bindPopup(String(name));
         },
       }).addTo(map);
       overlays.push(group);
+      boundaryLayers.push(group);
       if (layer.fit && group.getBounds().isValid()) {
         map.fitBounds(group.getBounds(), { padding: [16, 16] });
       }
     }
-    if (layer.type === "compare" && layer.before_url && layer.after_url) {
-      showCompare(layer);
-      showLegend(legendEl, layer.legend);
-      if (layer.metadata) showMetadata(layer.metadata);
-      limitMetadata();
-      return;
-    }
     if (layer.type === "tile" && layer.url) {
-      const tiles = L.tileLayer(layer.url, { opacity: 0.85, maxZoom: 19 });
+      const tiles = L.tileLayer(layer.url, { opacity: imageryOpacity, maxZoom: 19 });
       let drawn = false;
       tiles.on("tileload", () => {
         if (drawn || !layer.metadata) return;
@@ -238,7 +225,13 @@ export function initMap(element, legendEl) {
       });
       tiles.addTo(map);
       overlays.push(tiles);
+      imageryLayers.push(tiles);
+      syncOpacityControl();
       showLegend(legendEl, layer.legend);
+      if (layer.metadata) {
+        showMetadata(layer.metadata);
+        limitMetadata();
+      }
     }
   }
 
@@ -254,8 +247,14 @@ export function initMap(element, legendEl) {
     limitMetadata();
   }
 
+  function onThemeChange() {
+    syncBasemapFilter();
+    restyleBoundaries();
+  }
+
   setTimeout(invalidate, 0);
   window.addEventListener("resize", invalidate);
+  window.addEventListener("openchatgis:theme", onThemeChange);
   bindMetadataDialog();
   return { apply, clearOverlays, reset, invalidate };
 }

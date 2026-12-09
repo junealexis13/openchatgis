@@ -25,6 +25,7 @@ from accounts.supabase_auth import (
     secret_key,
     user_metadata,
 )
+from gis_tools.indices import index_catalog
 from gis_tools.lookup import coerce_lookup, factory_lookup, lookup_catalog
 
 _MAX_BODY = 8_000
@@ -59,6 +60,7 @@ def lookup_view(request):
         return _save_lookup(request)
     account = ensure_session(request)
     catalog = lookup_catalog()
+    catalog["indices"] = index_catalog()
     if account is None:
         return JsonResponse({
             "signed_in": False,

@@ -1,8 +1,8 @@
 import { initAuth } from "./auth.js?v=6";
 import { getProviders } from "./api.js?v=7";
-import { initChat } from "./chat.js?v=10";
-import { initMap } from "./map.js?v=18";
-import { initSettings } from "./settings.js?v=11";
+import { initChat } from "./chat.js?v=13";
+import { initMap } from "./map.js?v=21";
+import { initSettings } from "./settings.js?v=13";
 
 initAuth();
 initWelcome();
@@ -38,9 +38,12 @@ function initWelcome() {
 
 function initAbout() {
   const about = document.getElementById("about");
-  const open = document.getElementById("about-btn");
+  const openers = [
+    document.getElementById("about-btn"),
+    document.getElementById("about-btn-footer"),
+  ].filter(Boolean);
   const close = document.getElementById("about-close");
-  if (!about || !open || !close) return;
+  if (!about || !openers.length || !close) return;
   const show = () => {
     about.classList.remove("hidden");
     about.setAttribute("aria-hidden", "false");
@@ -49,9 +52,9 @@ function initAbout() {
   const hide = () => {
     about.classList.add("hidden");
     about.setAttribute("aria-hidden", "true");
-    open.focus();
+    openers[0].focus();
   };
-  open.addEventListener("click", show);
+  for (const open of openers) open.addEventListener("click", show);
   close.addEventListener("click", hide);
   about.addEventListener("click", (event) => {
     if (event.target === about) hide();

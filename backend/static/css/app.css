@@ -4,7 +4,8 @@
   max-height: none !important;
 }
 
-:root {
+:root,
+html[data-theme="dark"] {
   color-scheme: dark;
   --ink: #141311;
   --panel: #1c1b19;
@@ -14,6 +15,27 @@
   --muted: #9a958c;
   --brass: #c4a574;
   --clay: #e7a598;
+  --boundary: #eceae4;
+  --map-attr-bg: rgba(20, 19, 17, 0.88);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --ink: #f3f1eb;
+  --panel: #fffcf7;
+  --raised: #ebe7df;
+  --line: #d2cdc3;
+  --paper: #1c1b19;
+  --muted: #6f6a62;
+  --brass: #9a7848;
+  --clay: #c45c4a;
+  --boundary: #1c1b19;
+  --map-attr-bg: rgba(255, 252, 247, 0.92);
+}
+
+/* Brass actions keep dark type in light mode (text-ink tracks the page fill). */
+html[data-theme="light"] .bg-brass {
+  color: #141311;
 }
 
 html,
@@ -73,8 +95,8 @@ input[type="checkbox"] {
   font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Darken only the OpenStreetMap basemap. Imagery basemaps stay in their own colors. */
-.leaflet-basemap-pane.is-reference {
+/* Darken only the OpenStreetMap basemap in dark mode. Light mode keeps OSM as-is. */
+html[data-theme="dark"] .leaflet-basemap-pane.is-reference {
   filter: invert(1) hue-rotate(180deg) saturate(0.2) brightness(0.88) contrast(0.95);
 }
 
@@ -99,7 +121,7 @@ input[type="checkbox"] {
 
 .map-corner {
   position: absolute;
-  z-index: 30;
+  z-index: 1000;
   left: 0.5rem;
   top: 5.5rem;
   bottom: 0.5rem;
@@ -110,71 +132,166 @@ input[type="checkbox"] {
   gap: 0.5rem;
   width: 15rem;
   max-width: 70%;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
 
 .map-corner > * {
   pointer-events: auto;
+  flex-shrink: 0;
 }
 
 #imagery-meta {
   min-height: 0;
+  max-height: 30%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  flex-shrink: 1;
+  order: 2;
 }
 
-.compare-ui {
-  position: absolute;
-  inset: 0;
-  z-index: 450;
-  pointer-events: none;
-}
-
-.compare-tag {
-  position: absolute;
-  top: 12px;
-  padding: 4px 8px;
-  background: rgba(20, 19, 17, 0.72);
+.layer-opacity {
+  width: 100%;
+  background: var(--panel);
   color: var(--paper);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  order: 0;
 }
 
-.compare-divider {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 28px;
-  margin-left: -14px;
-  pointer-events: auto;
-  cursor: ew-resize;
-  touch-action: none;
+#legend {
+  order: 1;
 }
 
-.compare-divider::before {
-  content: "";
-  position: absolute;
-  left: 13px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgba(20, 19, 17, 0.45);
+.layer-opacity-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
 }
 
-.compare-grip {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 28px;
-  height: 28px;
-  margin-top: -14px;
+.layer-opacity-label {
+  font-weight: 600;
+}
+
+.layer-opacity-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.layer-opacity-value::after {
+  content: "%";
+}
+
+.layer-opacity input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+
+.prompt-pane {
+  min-width: 0;
+  position: relative;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.prompt-pane.is-empty #prompt-slot::before {
+  content: "Forms and choices will appear here.";
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.prompt-pane.has-prompt {
+  border-left-color: var(--brass);
+  background: color-mix(in srgb, var(--panel) 88%, var(--brass) 12%);
+}
+
+.prompt-cue {
+  display: none;
+}
+
+.prompt-pane.has-prompt .prompt-cue {
+  display: inline;
+}
+
+.prompt-pane.is-attention {
+  animation: prompt-attention 1.1s ease 2;
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+
+.prompt-pane.is-attention .prompt-cue {
+  animation: prompt-cue-pulse 1.1s ease 2;
+}
+
+.prompt-card {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.75rem;
+  color: var(--paper);
+}
+
+.prompt-pane.is-attention .prompt-card {
+  border-color: var(--brass);
+}
+
+.prompt-card + .prompt-card {
+  margin-top: 0.75rem;
+}
+
+.prompt-card label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.prompt-card input[type="date"],
+.prompt-card input[type="number"],
+.prompt-card input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.prompt-card form > button[type="submit"] {
+  width: 100%;
+}
+
+#transcript {
+  scroll-behavior: smooth;
+}
+
+.ai-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ai-reply-logo {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
   border-radius: 999px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: 0 1px 4px rgba(20, 19, 17, 0.35);
+}
+
+.ai-reply-body {
+  min-width: 0;
+  flex: 1;
+  white-space: pre-wrap;
+  color: var(--paper);
+}
+
+@media (max-width: 720px) {
+  #prompt-pane {
+    width: min(13.5rem, 46vw);
+  }
 }
 
 .legend-swatch {
@@ -215,7 +332,7 @@ input[type="checkbox"] {
 }
 
 .leaflet-control-attribution {
-  background: rgba(20, 19, 17, 0.88) !important;
+  background: var(--map-attr-bg) !important;
   color: var(--muted) !important;
 }
 
@@ -400,6 +517,28 @@ input[type="checkbox"] {
   }
 }
 
+@keyframes prompt-attention {
+  0% {
+    box-shadow: inset 3px 0 0 var(--brass);
+  }
+  40% {
+    box-shadow: inset 6px 0 0 var(--brass), 0 0 0 1px color-mix(in srgb, var(--brass) 55%, transparent);
+  }
+  100% {
+    box-shadow: inset 3px 0 0 var(--brass);
+  }
+}
+
+@keyframes prompt-cue-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
 @keyframes tool-check-pop {
   0% {
     transform: scale(0.35);
@@ -415,12 +554,59 @@ input[type="checkbox"] {
   }
 }
 
+.settings-section > summary,
+.index-group > summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-section > summary::-webkit-details-marker,
+.index-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-section > summary::before,
+.index-group > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: 0.5rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.settings-section[open] > summary::before,
+.index-group[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.index-guide + .index-guide {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.index-source {
+  font-size: 0.65rem;
+  line-height: 1.4;
+}
+
+.index-source em {
+  font-style: italic;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tool-mark,
   .tool-caret,
   .tool-ellipsis span,
   .tool-check,
-  .tool-check path {
+  .tool-check path,
+  .prompt-pane.is-attention,
+  .prompt-pane.is-attention .prompt-cue {
     animation: none;
   }
 

@@ -20,21 +20,58 @@
             title: ["EB Garamond", "Georgia", "serif"],
           },
           colors: {
-            ink: "#141311",
-            panel: "#1c1b19",
-            raised: "#242320",
-            line: "#34322e",
-            paper: "#eceae4",
-            muted: "#9a958c",
-            brass: "#c4a574",
-            clay: "#e7a598",
+            ink: "var(--ink)",
+            panel: "var(--panel)",
+            raised: "var(--raised)",
+            line: "var(--line)",
+            paper: "var(--paper)",
+            muted: "var(--muted)",
+            brass: "var(--brass)",
+            clay: "var(--clay)",
           },
         },
       },
     };
   </script>
+  <script>
+    (() => {
+      const key = "openchatgis.theme";
+      const apply = (theme) => {
+        const next = theme === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem(key, next);
+        } catch (err) { /* preference stays for this page load */ }
+        const button = document.getElementById("theme-toggle");
+        if (button) {
+          button.textContent = next === "dark" ? "Light" : "Dark";
+          button.setAttribute(
+            "aria-label",
+            next === "dark" ? "Switch to light mode" : "Switch to dark mode",
+          );
+        }
+        window.dispatchEvent(new CustomEvent("openchatgis:theme", { detail: { theme: next } }));
+      };
+      let theme = "dark";
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch (err) { /* keep default */ }
+      apply(theme);
+      window.__openchatgisTheme = { apply, key };
+      document.addEventListener("DOMContentLoaded", () => {
+        apply(document.documentElement.dataset.theme || "dark");
+        const button = document.getElementById("theme-toggle");
+        if (!button || button.dataset.bound === "1") return;
+        button.dataset.bound = "1";
+        button.addEventListener("click", () => {
+          apply(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+        });
+      });
+    })();
+  </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=11">
+  <link rel="stylesheet" href="/static/css/app.css?v=18">
 </head>
 <body class="h-full text-sm text-paper bg-ink">
   <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -64,121 +101,45 @@
     </div>
   </div>
   <div id="about" class="hidden fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="about-title" aria-hidden="true">
-    <div class="w-full max-w-2xl max-h-[min(85vh,42rem)] flex flex-col bg-panel border border-line rounded">
+    <div class="w-full max-w-lg max-h-[min(85vh,42rem)] flex flex-col bg-panel border border-line rounded">
       <div class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-line">
         <h2 id="about-title" class="font-title text-xl font-bold leading-none text-brass">About</h2>
         <button type="button" id="about-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
-      <div class="overflow-auto px-4 py-3 leading-relaxed text-justify text-paper space-y-4">
-        <p>An email and a password are required. Sign-up also asks for a name, an organization, and a role. The account is held by Supabase, and no confirmation email is sent. The interface is arranged as a chat pane situated beneath the map canvas. The language model itself is not hosted with the application. An API key is supplied by the user and is applied only to the request on which it is transmitted; the server does not retain a copy of the same. Boundary lookup is carried out against a GeoParquet of Philippine administrative units. Spectral indices and color composites are obtained from Google Earth Engine, subject to prior authentication through a Google account or through a service account. The sensor follows the default saved on the account for that administrative level. The cloud-cover limit, the cloud mask, and the flood ratio are saved with the account as well.</p>
-        <p>The supported means of running the application is Docker. The image is built on Python 3.12. The <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.venv</code> present in this repository belongs to an earlier interpreter and is not the environment utilized by the container.</p>
-
+      <div class="overflow-auto px-4 py-3 leading-relaxed text-paper space-y-4">
         <section>
-          <h3 class="text-sm font-semibold mb-1">Run</h3>
-          <pre class="overflow-auto p-2 bg-ink border border-line rounded text-xs font-mono text-paper">cp .env.example .env
-docker compose up --build</pre>
-          <p class="mt-2">Once the container is up, the application is opened at <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8012</code>.</p>
-          <p class="mt-2">A provider is then selected under Settings. A model name is entered in the event that a model other than the default is required, after which the API key is saved. The key remains in this browser.</p>
+          <h3 class="text-sm font-semibold text-brass mb-1">Why this exists</h3>
+          <p class="text-justify">openChatGIS is a GIS platform supercharged with AI making geospatial analysis easier and more accessible. I built it to make the tedious GIS operations become less stressful and conversational (e.g. find a barangay, ask for greenness, pull a flood extent) easing the burden of fighting with GIS toolbox. 
+            Although still unfinished, I'm expecting some bugs and unexpected behavior. Tools are still being added and improved.
+            If you have any suggestions, please let me know and thank you for using openChatGIS.</p>
         </section>
 
         <section>
-          <h3 class="text-sm font-semibold mb-1">Earth Engine login</h3>
-          <p>Under <strong>Settings</strong>, either <strong>Google account</strong> or <strong>Service account</strong> is selected. The credential remains in this browser and is attached to the chat request. The server does not store the same.</p>
-          <p class="mt-2">It should be noted that a Google sign-in does not provision a service account. What it provides is a refresh token for this application, from which Earth Engine subsequently issues short-lived access tokens. The refresh token remains in the browser.</p>
-          <p class="mt-2">The following is performed once, by whoever is deploying the application:</p>
-          <ol class="list-decimal pl-5 mt-1 space-y-1">
-            <li>In Google Cloud, an OAuth client of type <strong>Web application</strong> is created.</li>
-            <li>The Earth Engine API is enabled on that project.</li>
-            <li>On the OAuth consent screen, the Google account that will be used to sign in is added as a test user, in the event that the application is still under testing.</li>
-            <li>The following authorized redirect URI is registered: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">http://localhost:8012/auth/gee/callback</code></li>
-            <li>The client id and the client secret are placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code> as <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_CLIENT_ID</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_CLIENT_SECRET</code>.</li>
+          <h3 class="text-sm font-semibold text-brass mb-1">How to use</h3>
+          <ol class="list-decimal pl-5 space-y-2 text-justify">
+            <li>Sign in, or create an account if you do not have one yet.</li>
+            <li>Open <strong>Settings</strong>. Choose a model provider, save your API key (it stays in this browser), and connect Earth Engine with a Google account or a service account.</li>
+            <li>Ask in the chat. For example: <em>NDVI of Barangay San Antonio, Makati</em>. You can also ask for a boundary, a color composite, or flood extent.</li>
+            <li>When a date or a choice is needed, a form appears in the <strong>Inputs</strong> panel beside the chat. Answer there.</li>
+            <li>Results draw on the map. Use the opacity slider to fade imagery. Switch basemaps from the control on the map, and use the theme toggle for light or dark view.</li>
           </ol>
-          <p class="mt-2">With the foregoing in place, <strong>Settings</strong> is opened in the application, <strong>Google account</strong> is selected, the Cloud project id registered for Earth Engine is entered, and <strong>Connect</strong> is clicked.</p>
-          <p class="mt-2">Where a service account is preferred instead, <strong>Service account</strong> is selected, the JSON key is pasted or the key file is chosen, and the Cloud project id is set. In the event that the said field is left blank, the <code class="font-mono text-xs bg-ink text-paper px-1 rounded">project_id</code> carried inside the key is the one utilized. The service account must already be registered for Earth Engine, and the Earth Engine API must be enabled on its corresponding project. Google sign-in is not required under this option.</p>
-          <p class="mt-2">For a hostname that is publicly reachable, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">GEE_OAUTH_REDIRECT_URI</code> is set to <code class="font-mono text-xs bg-ink text-paper px-1 rounded">https://your-host/auth/gee/callback</code>, that URI is registered on the OAuth client, and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">CSRF_TRUSTED_ORIGINS</code> is set to <code class="font-mono text-xs bg-ink text-paper px-1 rounded">https://your-host</code>. <code class="font-mono text-xs bg-ink text-paper px-1 rounded">BEHIND_PROXY=1</code> is set in the case where a reverse proxy is the component terminating TLS.</p>
         </section>
 
         <section>
-          <h3 class="text-sm font-semibold mb-1">Ask for an index or a composite</h3>
-          <p>A request may be phrased in the following manner: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">NDVI of Barangay San Antonio, Makati</code></p>
-          <p class="mt-2">The indices presently supported are NDVI, EVI, SAVI, and NDMI. The composites are true color, false color, agriculture, and geology. The assistant resolves the place name against the boundary files and draws the corresponding boundary on the canvas. Should more than one unit match the name given, it asks which of them is intended. Should no date be supplied, it asks for one. A reply written as a day, for instance <code class="font-mono text-xs bg-ink text-paper px-1 rounded">2024-03-15</code>, is sufficient. Imagery is then requested for a window around that day. An index returns the mean value and places a colored raster on the canvas. A composite places the color image.</p>
-          <p class="mt-2">The source follows the account default for that level. The starting defaults are Sentinel-2 at 10 m for a barangay, Landsat 8/9 at 30 m for a municipality, and MODIS at 500 m for a province or a region. Flood extent uses Sentinel-1 VH descending at 10 m for every administrative level. The chat asks once for the flood date, the dry reference date, the search window, and the difference threshold. The after image is divided by the before image. Permanent water and slopes of 5 degrees or more are removed. A divider on the map compares the two periods.</p>
-        </section>
-
-        <section>
-          <h3 class="text-sm font-semibold mb-1">Boundary files</h3>
-          <p>GeoParquet files are placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code> or in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">resources/ph_bounds/</code>. Both directories are mounted into the container, and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code> is the one inspected first. Where none of the recognized files are already present, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">init.sh</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">docker compose up</code> download the boundary archive and extract it into <code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code>, or into <code class="font-mono text-xs bg-ink text-paper px-1 rounded">BOUNDARY_DIR</code> when that variable is set. Where a new extract carries column names other than those already known, the mapping for the same is adjusted in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/schema.py</code>.</p>
-          <p class="mt-2">The application will still start in the event that the folder contains no files. Lookup will then report that no boundary file has been loaded.</p>
-          <p class="mt-2">The files are read on first use, so a restart is not required for a file that has just been added. The loader detects a <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.parquet</code> file that is new or that has been replaced.</p>
-          <p class="mt-2">The directories below are tried in the order listed, and the first one that matches is the one utilized:</p>
-          <ol class="list-decimal pl-5 mt-1 space-y-1">
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">BOUNDARY_DIR</code>, if you set it</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">data/boundaries/</code></li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">resources/ph_bounds/</code> (the files already in this repo)</li>
-          </ol>
-          <p class="mt-2 font-semibold">Per-level files</p>
-          <div class="overflow-auto mt-1">
-            <table class="w-full text-xs border border-line">
-              <thead class="bg-ink">
-                <tr>
-                  <th class="text-left font-semibold px-2 py-1 border-b border-line">Level</th>
-                  <th class="text-left font-semibold px-2 py-1 border-b border-line">Names</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td class="px-2 py-1 border-b border-line align-top">region</td>
-                  <td class="px-2 py-1 border-b border-line font-mono">regions.parquet, reg_bound.parquet, reg_boundary.parquet</td>
-                </tr>
-                <tr>
-                  <td class="px-2 py-1 border-b border-line align-top">province</td>
-                  <td class="px-2 py-1 border-b border-line font-mono">provinces.parquet, prov_bound.parquet, prov_boundary.parquet</td>
-                </tr>
-                <tr>
-                  <td class="px-2 py-1 border-b border-line align-top">municipality</td>
-                  <td class="px-2 py-1 border-b border-line font-mono">municipalities.parquet, muni_bound.parquet, cities.parquet, mun_boundary.parquet</td>
-                </tr>
-                <tr>
-                  <td class="px-2 py-1 align-top">barangay</td>
-                  <td class="px-2 py-1 font-mono">barangays.parquet, brgy_bound.parquet, brgy_boundary.parquet</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="mt-2">A single combined <code class="font-mono text-xs bg-ink text-paper px-1 rounded">philippines.parquet</code> carrying a <code class="font-mono text-xs bg-ink text-paper px-1 rounded">level</code> column may also be used. Where the per-level files and the combined file are both present, the per-level files take precedence.</p>
-          <p class="mt-2 font-semibold">Columns</p>
-          <p class="mt-1">A generic file is expected to carry <code class="font-mono text-xs bg-ink text-paper px-1 rounded">name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">code</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">parent_name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">parent_code</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">level</code>, and a GeoParquet <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code> column.</p>
-          <p class="mt-2">The Philippine extract under <code class="font-mono text-xs bg-ink text-paper px-1 rounded">resources/ph_bounds</code> uses the columns listed below:</p>
-          <ul class="list-disc pl-5 mt-1 space-y-1">
-            <li>region: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
-            <li>province: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
-            <li>municipality: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Mun_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
-            <li>barangay: <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Brgy_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Mun_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Prov_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">Reg_Name</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">id_</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">area_ha</code>, <code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry</code></li>
-          </ul>
-          <p class="mt-2"><code class="font-mono text-xs bg-ink text-paper px-1 rounded">geometry_bbox</code>, when the column is present, is what the spatial index reads, so that it does not have to open every polygon.</p>
-          <p class="mt-2">In order to direct the loader at a different set of column names, the change is made in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/schema.py</code>.</p>
-        </section>
-
-        <section>
-          <h3 class="text-sm font-semibold mb-1">Where the code lives</h3>
+          <h3 class="text-sm font-semibold text-brass mb-1">What you can ask for</h3>
           <ul class="list-disc pl-5 space-y-1">
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/js/</code> — the page, the chat, the map, and settings</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/chat/agent.py</code> — the tool-calling loop</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/llm/providers.py</code> — OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/</code> — boundary lookup, the grouped index and composite tools, and the registry</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gee/</code> — Google sign-in and Earth Engine credentials</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">GET /api/tools</code> and <code class="font-mono text-xs bg-ink text-paper px-1 rounded">POST /api/tools/&lt;name&gt;</code> — the same tools exposed over HTTP</li>
-            <li><code class="font-mono text-xs bg-ink text-paper px-1 rounded">/mcp</code> — the same tools exposed over MCP</li>
+            <li>Administrative boundaries from region down to barangay</li>
+            <li>Spectral indices: vegetation (NDVI, EVI, SAVI, MVI, CMRI, MMRI, LAI), moisture (NDMI, MSI, NMDI), water (MNDWI, NDWI, AWEI), physical assessment (NDBI, ISA)</li>
+            <li>Color composites: true color, false color, agriculture, geology</li>
+            <li>Flood extent from Sentinel-1</li>
           </ul>
-          <p class="mt-2">A tool is added by writing a module under <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/gis_tools/</code>, registering a <code class="font-mono text-xs bg-ink text-paper px-1 rounded">ToolSpec</code> for it, and importing that module from <code class="font-mono text-xs bg-ink text-paper px-1 rounded">registry.ensure</code>.</p>
         </section>
 
         <section>
-          <h3 class="text-sm font-semibold mb-1">Notes</h3>
-          <p>Tailwind and Leaflet are loaded from CDNs. The browser therefore requires a network connection for the interface itself, for the basemap, and for the Earth Engine tiles. The basemap can be OpenStreetMap, Google Hybrid, or Esri imagery. LLM keys are not kept in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">.env</code>.</p>
-          <p class="mt-2">The privacy policy is served at <a href="/privacy" class="underline">/privacy</a>, and the terms of use are served at <a href="/terms" class="underline">/terms</a>. The said pages describe this running copy. They are separate from the license that governs the copying of the source.</p>
-          <p class="mt-2">The public repository, in which the source of the software is published, is <a href="{{ source_url }}" class="underline break-all" target="_blank" rel="noopener noreferrer">{{ source_url }}</a>.</p>
-          <p class="mt-2">Further static files, among them fonts, icons, and a local copy of Leaflet, may be placed in <code class="font-mono text-xs bg-ink text-paper px-1 rounded">backend/static/vendor/</code>. As it stands, the page loads Tailwind and Leaflet from their respective CDNs.</p>
+          <h3 class="text-sm font-semibold text-brass mb-1">Running it yourself</h3>
+          <p class="text-justify">Docker setup, Earth Engine credentials, boundary files, and other technical notes live in the repository. Start there if you want to host a copy locally.</p>
+          <p class="mt-2"><a href="{{ source_url }}" class="underline break-all hover:text-brass" target="_blank" rel="noopener noreferrer">{{ source_url }}</a></p>
+          <p class="mt-3 text-muted text-xs">Privacy and terms for this running copy are at <a href="/privacy" class="underline hover:text-paper">/privacy</a> and <a href="/terms" class="underline hover:text-paper">/terms</a>.</p>
         </section>
       </div>
     </div>
@@ -201,8 +162,9 @@ docker compose up --build</pre>
         <a href="/privacy" class="hover:text-paper">Privacy</a>
         <a href="/terms" class="hover:text-paper">Terms</a>
         <a href="{{ source_url }}" class="hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
+        <button type="button" id="about-btn" class="hover:text-paper bg-transparent border-0 p-0 text-xs text-muted cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
       </nav>
-      <button type="button" id="about-btn" class="shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
+      <button type="button" id="theme-toggle" class="shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer" aria-label="Switch to light mode" title="Theme">Light</button>
     </header>
     <div id="settings-backdrop" class="hidden fixed inset-0 z-[1150] bg-black/60"></div>
     <aside id="settings-drawer" class="fixed z-[1200] top-0 left-0 h-full w-[min(20rem,92vw)] bg-panel border-r border-line -translate-x-full transition-transform duration-200 flex flex-col" aria-hidden="true" aria-label="Settings">
@@ -211,8 +173,9 @@ docker compose up --build</pre>
         <button type="button" id="settings-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
       </div>
       <div class="overflow-auto">
-        <section class="p-3 border-b border-line">
-          <h2 class="text-sm font-semibold mb-2">Model</h2>
+        <details class="settings-section border-b border-line" open>
+          <summary class="px-3 py-3 text-sm font-semibold">Model</summary>
+          <div class="px-3 pb-3">
           <label class="block mb-3">Provider
             <select id="provider" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded"></select>
           </label>
@@ -223,9 +186,11 @@ docker compose up --build</pre>
           <label id="base-url-field" class="hidden block mb-3">Base URL
             <input id="base-url" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded" placeholder="https://api.example/v1">
           </label>
-        </section>
-        <section class="p-3 border-b border-line">
-          <h2 class="text-sm font-semibold mb-2">API key</h2>
+          </div>
+        </details>
+        <details class="settings-section border-b border-line">
+          <summary class="px-3 py-3 text-sm font-semibold">API key</summary>
+          <div class="px-3 pb-3">
           <label class="block mb-2">Key
             <input id="api-key" type="password" autocomplete="off" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
           </label>
@@ -234,9 +199,11 @@ docker compose up --build</pre>
             <button type="button" id="key-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer">Save</button>
             <button type="button" id="key-clear" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Clear</button>
           </div>
-        </section>
-        <section class="p-3 border-b border-line">
-          <h2 class="text-sm font-semibold mb-2">Earth Engine</h2>
+          </div>
+        </details>
+        <details class="settings-section border-b border-line">
+          <summary class="px-3 py-3 text-sm font-semibold">Earth Engine</summary>
+          <div class="px-3 pb-3">
           <p id="gee-status" class="mb-2">Not connected</p>
           <div class="flex flex-wrap gap-4 mb-3">
             <label class="inline-flex items-center gap-1.5">
@@ -274,9 +241,11 @@ docker compose up --build</pre>
               <button type="button" id="gee-sa-clear" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Clear key</button>
             </div>
           </div>
-        </section>
-        <section class="p-3 border-b border-line">
-          <h2 class="text-sm font-semibold mb-2">Lookup</h2>
+          </div>
+        </details>
+        <details class="settings-section border-b border-line">
+          <summary class="px-3 py-3 text-sm font-semibold">Lookup</summary>
+          <div class="px-3 pb-3">
           <p id="lookup-note" class="text-muted mb-2">Saved on this account.</p>
           <p id="lookup-message" class="hidden text-clay mb-2"></p>
           <fieldset id="lookup-fields" class="border-0 p-0 m-0 min-w-0 disabled:opacity-50">
@@ -295,13 +264,21 @@ docker compose up --build</pre>
             <div id="lookup-sources"></div>
             <button type="button" id="lookup-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50">Save</button>
           </fieldset>
-        </section>
+          </div>
+        </details>
+        <details class="settings-section border-b border-line">
+          <summary class="px-3 py-3 text-sm font-semibold">Index Guide</summary>
+          <div id="index-groups" class="px-3 pb-3">
+            <p class="text-muted">Loading the index guide.</p>
+          </div>
+        </details>
       </div>
     </aside>
     <section id="canvas-pane" class="relative flex flex-col flex-1 min-h-[180px] bg-ink">
       <div class="relative flex-1 min-h-0 overflow-hidden">
         <div id="map" class="absolute inset-0 z-0 bg-ink"></div>
         <div class="map-corner">
+          <div id="layer-opacity" class="hidden layer-opacity"></div>
           <div id="legend" class="hidden w-36 bg-panel text-paper border border-line rounded p-2 text-xs"></div>
           <div id="imagery-meta" class="hidden w-full bg-panel text-paper border border-line rounded p-2 text-xs"></div>
         </div>
@@ -324,11 +301,19 @@ docker compose up --build</pre>
           <button type="submit" id="send" class="self-end px-3 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50">Send</button>
         </form>
       </main>
+      <aside id="prompt-pane" class="prompt-pane is-empty w-[min(16.5rem,42vw)] shrink-0 flex flex-col border-l border-line bg-ink" aria-label="Inputs">
+        <div class="px-3 py-2 border-b border-line shrink-0 flex items-center justify-between gap-2">
+          <strong class="text-sm text-paper" data-prompt-heading>Inputs</strong>
+          <span class="prompt-cue text-xs text-brass font-medium" aria-hidden="true">Look here</span>
+        </div>
+        <div id="prompt-slot" class="flex-1 overflow-auto p-3 min-h-0"></div>
+      </aside>
     </div>
     <footer class="shrink-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 bg-ink border-t border-line text-xs text-muted">
       <a href="/privacy" class="hover:text-paper">Privacy</a>
       <a href="/terms" class="hover:text-paper">Terms</a>
       <a href="{{ source_url }}" class="hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
+      <button type="button" id="about-btn-footer" class="hover:text-paper bg-transparent border-0 p-0 text-xs text-muted cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
     </footer>
   </div>
   <div id="metadata-dialog" class="hidden fixed inset-0 z-[1500] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="metadata-title" aria-hidden="true">
@@ -342,6 +327,6 @@ docker compose up --build</pre>
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=28"></script>
+  <script type="module" src="/static/js/app.js?v=36"></script>
 </body>
 </html>
