@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from gee.credentials import GeeError, run_with_ee
 from gis_tools.base import ToolError, ToolResult, ToolSpec
 from gis_tools.boundaries import catalog
-from gis_tools.imagery import load_match, map_url, outline_layer, parse_date
+from gis_tools.imagery import geotiff_url, load_match, map_url, named_download, outline_layer, parse_date
 from gis_tools.lookup import coerce_lookup
 from gis_tools.registry import register
 
@@ -441,7 +441,7 @@ def _flood_paint(ee, flooded):
     return ee.Image.constant([0, 0, 255]).byte().updateMask(bit.mask())
 
 
-def _assemble(ee, geom, before, after, threshold, scale, speckle):
+def _assemble(ee, geom, before, after, threshold, scale, speckle, region):
     # Clip before the focal kernel so a province is not smoothed at full scene size.
     before_mosaic = before.mosaic().clip(geom)
     after_mosaic = after.mosaic().clip(geom)
@@ -483,6 +483,7 @@ def _assemble(ee, geom, before, after, threshold, scale, speckle):
         "area_km2": area_km2,
         "scenes": scenes,
         "scale": scale,
+        "download": geotiff_url(flooded.rename("flood").toByte(), region, 10, "flood", 1),
     }
 
 
@@ -513,14 +514,14 @@ def _compute(ee, geometry, before_day, after_day, window, threshold):
     after = _tag(ee, after_col)
     scale, speckle = _effort(payload)
     try:
-        prepared = _assemble(ee, geom, before, after, threshold, scale, speckle)
+        prepared = _assemble(ee, geom, before, after, threshold, scale, speckle, payload)
     except ToolError:
         raise
     except Exception as exc:
         if not _retryable(exc):
             raise
         coarse = min(200, max(scale * 4, 40))
-        prepared = _assemble(ee, geom, before, after, threshold, coarse, "light")
+        prepared = _assemble(ee, geom, before, after, threshold, coarse, "light", payload)
     prepared.update({
         "orbit": _PASS,
         "before_count": before_count,
@@ -646,12 +647,15 @@ def _run(args, ctx):
         f"Permanent water and slopes of 5 degrees or more were removed. "
         f"Source: Sentinel-1 at 10 m for this {match.level}.{sampled}"
     )
+    download = named_download(prepared.get("download"), "flood", match.display, after)
     if prepared.get("tile_url") and area_km2 and area_km2 > 0:
         closing = " The flood layer is on the map. Use the opacity slider to fade it."
     elif prepared.get("tile_url"):
         closing = " The flood layer is on the map."
     else:
         closing = " The boundary is on the map."
+    if download:
+        closing += " A GeoTIFF of the flood mask is ready to download."
     text = f"{_area_text(area_km2)} Place: {match.display}. {covered}{closing}"
     meta = _metadata(match, args, prepared)
     legend = {
@@ -660,13 +664,16 @@ def _run(args, ctx):
     }
     layers = []
     if prepared.get("tile_url"):
-        layers.append({
+        layer = {
             "type": "tile",
             "url": prepared["tile_url"],
             "name": "Flood",
             "metadata": meta,
             "legend": legend,
-        })
+        }
+        if download:
+            layer["download"] = download
+        layers.append(layer)
     layers.append(outline_layer(feature))
     return ToolResult(text=text, map_layers=layers)
 

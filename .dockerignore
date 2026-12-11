@@ -5,3 +5,4 @@
 **/.staticfiles
 resources
 .env
+backend/subscription/premium_gee_access/*.json

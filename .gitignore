@@ -7,3 +7,5 @@ backend/.staticfiles/
 resources/ph_bounds/
 data/boundaries/*
 !data/boundaries/README.md
+# Premium Earth Engine service account. Mounted at runtime, never committed.
+backend/subscription/premium_gee_access/*

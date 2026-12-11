@@ -1,8 +1,8 @@
 import { initAuth } from "./auth.js?v=6";
 import { getProviders } from "./api.js?v=7";
-import { initChat } from "./chat.js?v=13";
-import { initMap } from "./map.js?v=21";
-import { initSettings } from "./settings.js?v=13";
+import { initChat } from "./chat.js?v=14";
+import { initMap } from "./map.js?v=22";
+import { initSettings } from "./settings.js?v=14";
 
 initAuth();
 initWelcome();

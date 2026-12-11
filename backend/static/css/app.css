@@ -147,7 +147,26 @@ html[data-theme="dark"] .leaflet-basemap-pane.is-reference {
   overflow-y: auto;
   overscroll-behavior: contain;
   flex-shrink: 1;
-  order: 2;
+  order: 3;
+}
+
+.layer-download {
+  order: 1;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  background: var(--brass);
+  color: var(--ink);
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layer-download:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .layer-opacity {
@@ -162,7 +181,7 @@ html[data-theme="dark"] .leaflet-basemap-pane.is-reference {
 }
 
 #legend {
-  order: 1;
+  order: 2;
 }
 
 .layer-opacity-head {

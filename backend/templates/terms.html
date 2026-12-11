@@ -8,34 +8,39 @@
 <p>Using this site means you agree. If you do not agree, please do not use it.</p>
 
 <h2>1. What you are using</h2>
-<p>openChatGIS is a chat under a map. You choose a model and bring your own API key. I use that key for the message you send, and I do not save it. When you ask about a place, I look it up in the boundary files on this site. When you ask for a map image, it comes from Google Earth Engine after you connect a Google account or a service account.</p>
+<p>openChatGIS is a chat under a map. On Basic, you choose a model and bring your own API key. I use that key for the message you send, and I do not save it. On Premium, when tokens remain and the site is configured for it, chat uses gpt-6-luna with the operator's OpenAI key. When you ask about a place, I look it up in the boundary files on this site. When you ask for a map image, it comes from Google Earth Engine. On Basic that uses the Google account or service account you connect. On Premium it can use the operator's Earth Engine service account.</p>
 <p>I am still building this. An answer, a boundary, or an image can be wrong, and it can be unavailable.</p>
 
 <h2>2. Your account, your keys, and the bill</h2>
 <p>You sign in with an email and a password. Sign-up also asks for your name, your organization, your role, and, if you want, a short note about why you are here. Supabase holds those details with the account. I do not send a confirmation email, and I do not keep your password.</p>
 <p>Please use only credentials you are allowed to use. That includes your API key, your Google account, your Cloud project, and any service-account key.</p>
 <ul>
-  <li>What the model costs is between you and the provider of the key you entered.</li>
-  <li>What Earth Engine and Google Cloud cost is between you and Google, on the project you entered. I do not sell that access, and I do not pay that bill.</li>
-  <li>Google's terms, Earth Engine's terms, and your model provider's terms apply to those parts as well.</li>
+  <li>On Basic, what the model costs is between you and the provider of the key you entered.</li>
+  <li>On Basic, what Earth Engine and Google Cloud cost is between you and Google, on the project you entered. I do not sell that access, and I do not pay that bill.</li>
+  <li>On Premium, the fee below covers the included tokens. I pay the OpenAI and Earth Engine calls those tokens are spent on.</li>
+  <li>Google's terms, Earth Engine's terms, and your model provider's terms apply to those parts as well. OpenAI's terms apply when Premium uses the site key.</li>
 </ul>
-<p>Signing in with Google lets this site ask Earth Engine to do the work you requested. It does not give you access you do not already have, and it does not make your Cloud project mine.</p>
+<p>Signing in with Google lets this site ask Earth Engine to do the work you requested on your own project. It does not give you access you do not already have, and it does not make your Cloud project mine.</p>
 
-<h2>3. Use it fairly</h2>
+<h2>3. Premium</h2>
+<p>Premium is 5 USD per month. It includes 150 tokens for that month. A chat turn on the hosted model costs 1 token. An index or a color composite costs 8. A flood map costs 15. Looking up a boundary, or asking you a question, costs nothing. Unused tokens expire when the subscription renews. The new month starts again at 150. Hosted work stops when the balance cannot cover the next step, or when the subscription ends. You can still use your own API key and your own Earth Engine login from Settings. Those do not spend hosted tokens.</p>
+<p>You pay through Stripe. Canceling, and changing the card, are done in the billing portal from the Account page. I do not store your card number. If a payment is refunded or disputed, hosted access stops.</p>
+
+<h2>4. Use it fairly</h2>
 <p>Use the site in a lawful way. Do not interfere with it, do not go looking for other people's credentials, and do not send anything you are not allowed to share. Please do not treat a reply or a map from this site, on its own, as a survey, as a legal boundary, or as a decision about safety.</p>
 
-<h2>4. No promise that it is perfect</h2>
+<h2>5. No promise that it is perfect</h2>
 <p>I offer the site as it is, and as it happens to be available. I do not promise that it will be accurate, complete, always up, or right for a particular purpose. The boundaries, the replies, and the images are there to help. If something matters, check it against a source you trust.</p>
 
-<h2>5. If something goes wrong</h2>
+<h2>6. If something goes wrong</h2>
 <p>To the extent the law allows, I am not liable for lost data, for what the model says, for Earth Engine or API charges, or for a decision taken from the chat or the map. If someone else is running a copy, I am not liable for that copy either. Some places do not allow a limit like this. In those places, liability is limited to what the law still requires.</p>
 
-<h2>6. Stopping</h2>
+<h2>7. Stopping</h2>
 <p>You can stop by leaving, and by clearing this site's data in your browser. I may change this site, pause it, or close it.</p>
 
-<h2>7. The source code</h2>
+<h2>8. The source code</h2>
 <p>The program is published at <a href="{{ source_url }}">{{ source_url }}</a>. How I handle information on this site is set out at <a href="/privacy">/privacy</a>. The repository and that privacy page are separate from these terms, and separate from any license that covers copying the source.</p>
 
-<h2>8. If I change these terms</h2>
+<h2>9. If I change these terms</h2>
 <p>If I change these terms, I will change the date at the top with them. If you keep using the site after that date, you are accepting the new terms. The terms that apply are the page at <a href="/terms">/terms</a>.</p>
 {% endblock %}

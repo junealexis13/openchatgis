@@ -148,6 +148,7 @@
         <a class="brand" href="/"><img src="/static/image/openchatgislogo.png" alt="" width="36" height="36">openchatgis</a>
         <nav aria-label="Document">
           <a href="/">Home</a>
+          <a href="/account" {% if page == "account" %}aria-current="page"{% endif %}>Account</a>
           <a href="/privacy" {% if page == "privacy" %}aria-current="page"{% endif %}>Privacy</a>
           <a href="/terms" {% if page == "terms" %}aria-current="page"{% endif %}>Terms</a>
           <a href="{{ source_url }}" target="_blank" rel="noopener noreferrer">Source</a>
@@ -156,7 +157,7 @@
       <div class="body">
         <p class="kicker">{% block kicker %}Legal instrument{% endblock %}</p>
         <h1>{% block heading %}{% endblock %}</h1>
-        <p class="meta">Effective 8 December 2026.</p>
+        <p class="meta">{% block meta %}Effective 11 December 2026.{% endblock %}</p>
         {% block body %}{% endblock %}
         <div class="close">
           <p>Public repository</p>

@@ -10,7 +10,16 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from gis_tools.base import ToolResult, ToolSpec
-from gis_tools.imagery import coverage_text, date_request, image_metadata, map_url, outline_layer, run_for
+from gis_tools.imagery import (
+    coverage_text,
+    date_request,
+    geotiff_url,
+    image_metadata,
+    map_url,
+    named_download,
+    outline_layer,
+    run_for,
+)
 from gis_tools.registry import register
 
 _COMPOSITES = {
@@ -135,7 +144,16 @@ def _run(args, ctx):
             max=spec["max"],
             gamma=1.2,
         )
-        return {"tile_url": map_url(painted)}
+        return {
+            "tile_url": map_url(painted),
+            "download": geotiff_url(
+                painted,
+                prepared.get("region"),
+                prepared["sensor"]["scale"],
+                spec["label"],
+                3,
+            ),
+        }
 
     match, feature, extra = run_for(
         ctx,
@@ -161,21 +179,24 @@ def _run(args, ctx):
         + spec["read"]
         + " The layer is on the map."
     )
+    download = named_download(extra.get("download"), spec["label"], match.display, args.date)
+    if download:
+        text += " A GeoTIFF of this composite is ready to download."
+    layer = {
+        "type": "tile",
+        "url": extra["tile_url"],
+        "name": spec["label"],
+        "metadata": image_metadata(
+            prepared,
+            product=spec["label"],
+            requested_date=args.date,
+        ),
+    }
+    if download:
+        layer["download"] = download
     return ToolResult(
         text=text,
-        map_layers=[
-            {
-                "type": "tile",
-                "url": extra["tile_url"],
-                "name": spec["label"],
-                "metadata": image_metadata(
-                    prepared,
-                    product=spec["label"],
-                    requested_date=args.date,
-                ),
-            },
-            outline_layer(feature),
-        ],
+        map_layers=[layer, outline_layer(feature)],
     )
 
 

@@ -6,7 +6,10 @@ from 0 to 1. The date stays required so the model has to ask instead of
 picking one.
 """
 
+import math
+import re
 from datetime import datetime, timedelta
+from urllib.parse import urlparse, urlunparse
 
 from gee.credentials import GeeError, run_with_ee
 from gis_tools.base import ToolError, ToolResult
@@ -163,6 +166,108 @@ def map_url(image, vis=None):
     return map_id["tile_fetcher"].url_format
 
 
+def geotiff_url(image, region, scale, name, bytes_per_pixel):
+    """Earth Engine link for one GeoTIFF of this raster, clipped to the boundary.
+
+    The download cap is 32 MB and 10000 pixels on a side. A place that would
+    exceed that is saved at a coarser step. A failure here leaves the map up
+    and simply omits the download.
+    """
+    try:
+        if not isinstance(region, dict) or not region.get("coordinates"):
+            return None
+        chosen = _fit_scale(region, scale, bytes_per_pixel)
+        stem = _tiff_stem(name)
+        for _attempt in range(3):
+            try:
+                url = image.getDownloadURL({
+                    "name": stem,
+                    "region": region,
+                    "scale": chosen,
+                    "crs": "EPSG:4326",
+                    "format": "GEO_TIFF",
+                    "filePerBand": False,
+                })
+            except Exception:
+                chosen = min(int(chosen) * 2, 5000)
+                continue
+            if isinstance(url, str) and earth_engine_download_url(url):
+                return {"url": url, "name": stem + ".tif", "scale": int(chosen)}
+            return None
+        return None
+    except Exception:
+        return None
+
+
+def named_download(download, *parts):
+    if not isinstance(download, dict) or not download.get("url"):
+        return None
+    named = dict(download)
+    named["name"] = tiff_filename(*parts)
+    return named
+
+
+def tiff_filename(*parts):
+    text = _tiff_stem(*parts)
+    for suffix in ("-tiff", "-tif"):
+        if text.endswith(suffix):
+            text = text[: -len(suffix)]
+            break
+    return (text or "map") + ".tif"
+
+
+def earth_engine_download_url(value):
+    """Accept only an Earth Engine GeoTIFF link. Anything else is refused."""
+    parsed = urlparse(str(value or "").strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host != "earthengine.googleapis.com":
+        return None
+    if parsed.username or parsed.password or ":getPixels" not in parsed.path:
+        return None
+    return urlunparse(parsed)
+
+
+def _fit_scale(region, scale, bytes_per_pixel):
+    native = max(int(scale or 10), 1)
+    points = []
+    _collect_coords(region.get("coordinates"), points)
+    if len(points) < 2:
+        return native
+    xs = [point[0] for point in points]
+    ys = [point[1] for point in points]
+    mid_lat = (min(ys) + max(ys)) / 2
+    width_m = abs(max(xs) - min(xs)) * 111_320 * max(math.cos(math.radians(mid_lat)), 0.2)
+    height_m = abs(max(ys) - min(ys)) * 110_540
+    if width_m <= 0 or height_m <= 0:
+        return native
+    # Stay under Earth Engine's 10000-pixel edge and 32 MB download cap.
+    edge = math.ceil(max(width_m, height_m) / 9000)
+    budget = 24 * 1024 * 1024
+    per_pixel = max(int(bytes_per_pixel or 1), 1)
+    area = math.ceil(math.sqrt((width_m * height_m * per_pixel) / budget))
+    return max(native, edge, area, 1)
+
+
+def _collect_coords(node, found):
+    if isinstance(node, (list, tuple)):
+        if (
+            len(node) >= 2
+            and isinstance(node[0], (int, float))
+            and isinstance(node[1], (int, float))
+            and not isinstance(node[0], bool)
+        ):
+            found.append((float(node[0]), float(node[1])))
+            return
+        for item in node:
+            _collect_coords(item, found)
+
+
+def _tiff_stem(*parts):
+    raw = "-".join(str(part) for part in parts if part)
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "-", raw).strip("-").lower()
+    return (cleaned or "map")[:80]
+
+
 def mean_of(ee, image, geom, scale, band, crs=None):
     # crs is set for MODIS. geom is already in that projection; asking
     # reduceRegion to build it from EPSG:4326 hits the same intersection error.
@@ -251,6 +356,7 @@ def _median(ee, geometry, day, window, cloud, sensor):
     return {
         "image": image.clip(clip_geom),
         "geom": clip_geom,
+        "region": geometry,
         "crs": crs,
         "count": count,
         "start": start,

@@ -10,7 +10,17 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from gis_tools.base import ToolResult, ToolSpec
-from gis_tools.imagery import coverage_text, date_request, image_metadata, map_url, mean_of, outline_layer, run_for
+from gis_tools.imagery import (
+    coverage_text,
+    date_request,
+    geotiff_url,
+    image_metadata,
+    map_url,
+    mean_of,
+    named_download,
+    outline_layer,
+    run_for,
+)
 from gis_tools.registry import register
 
 _GREEN = ["d73027", "fdae61", "ffffbf", "a6d96a", "1a9850"]
@@ -453,6 +463,13 @@ def _run(args, ctx):
                 spec["band"],
                 crs=prepared.get("crs"),
             ),
+            "download": geotiff_url(
+                image,
+                prepared.get("region"),
+                prepared["sensor"]["scale"],
+                spec["band"],
+                8,
+            ),
         }
 
     match, feature, extra = run_for(
@@ -484,27 +501,30 @@ def _run(args, ctx):
         )
         + f" The {spec['label']} layer is on the map."
     )
+    download = named_download(extra.get("download"), spec["band"], match.display, args.date)
+    if download:
+        text += " A GeoTIFF of this index is ready to download."
+    layer = {
+        "type": "tile",
+        "url": extra["tile_url"],
+        "name": spec["label"],
+        "metadata": image_metadata(
+            prepared,
+            product=spec["label"],
+            requested_date=args.date,
+        ),
+        "legend": {
+            "min": spec["min"],
+            "max": spec["max"],
+            "colors": ["#" + color for color in spec["palette"]],
+            "label": spec["label"],
+        },
+    }
+    if download:
+        layer["download"] = download
     return ToolResult(
         text=text,
-        map_layers=[
-            {
-                "type": "tile",
-                "url": extra["tile_url"],
-                "name": spec["label"],
-                "metadata": image_metadata(
-                    prepared,
-                    product=spec["label"],
-                    requested_date=args.date,
-                ),
-                "legend": {
-                    "min": spec["min"],
-                    "max": spec["max"],
-                    "colors": ["#" + color for color in spec["palette"]],
-                    "label": spec["label"],
-                },
-            },
-            outline_layer(feature),
-        ],
+        map_layers=[layer, outline_layer(feature)],
     )
 
 

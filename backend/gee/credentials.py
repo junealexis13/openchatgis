@@ -7,8 +7,9 @@ for the whole Earth Engine round trip. Requests wait instead of mixing tokens.
 
 import json
 import threading
+from pathlib import Path
 
-from runtime_config import gee_client_id, gee_client_secret, gee_configured
+from runtime_config import gee_client_id, gee_client_secret, gee_configured, gee_service_account_path
 
 _lock = threading.Lock()
 
@@ -71,6 +72,28 @@ def connection_note(refresh_token, project, service_account_json=""):
             "Do not invent an index value or describe a composite you did not compute."
         )
     return "Earth Engine is connected for this user."
+
+
+def server_service_account():
+    """The site Earth Engine key for Premium. Empty strings mean it is not configured."""
+    path = gee_service_account_path()
+    if not path:
+        return "", ""
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return "", ""
+    if not _service_account_ready(raw, ""):
+        return "", ""
+    info = _parse_service_account(raw) or {}
+    return raw, str(info.get("project_id") or "").strip()
+
+
+def server_connection_note():
+    return (
+        "Earth Engine is connected with the site service account for this Premium request. "
+        "Do not ask the user to paste a key or a Cloud project id."
+    )
 
 
 def run_with_ee(refresh_token, project, fn, service_account_json=""):

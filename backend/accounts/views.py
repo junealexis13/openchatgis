@@ -32,10 +32,6 @@ _MAX_BODY = 8_000
 SIGNUP_ROLES = ("Student", "Researcher", "Government", "Private sector", "Other")
 
 
-def account_view(request):
-    return redirect("/sign-in")
-
-
 @ensure_csrf_cookie
 def signin_page(request):
     if ensure_session(request):

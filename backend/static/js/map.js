@@ -1,3 +1,4 @@
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 const HOME = [12.3, 122];
 const HOME_ZOOM = 5;
 const BASEMAP_KEY = "openchatgis.basemap";
@@ -51,6 +52,74 @@ export function initMap(element, legendEl) {
   const overlays = [];
   const imageryLayers = [];
   const boundaryLayers = [];
+  const downloadButton = document.getElementById("layer-download");
+  let activeDownload = null;
+
+  function hideDownload() {
+    activeDownload = null;
+    if (!downloadButton) return;
+    downloadButton.classList.add("hidden");
+    downloadButton.disabled = false;
+    downloadButton.textContent = "Download GeoTIFF";
+  }
+
+  function showDownload(download) {
+    if (!downloadButton || !download || !download.url) {
+      hideDownload();
+      return;
+    }
+    activeDownload = download;
+    const scale = Number(download.scale);
+    downloadButton.textContent = scale > 0 ? `Download GeoTIFF · ${scale} m` : "Download GeoTIFF";
+    downloadButton.disabled = false;
+    downloadButton.classList.remove("hidden");
+  }
+
+  async function saveGeoTiff() {
+    if (!activeDownload || !downloadButton || downloadButton.disabled) return;
+    const saved = activeDownload;
+    const label = downloadButton.textContent;
+    downloadButton.disabled = true;
+    downloadButton.textContent = "Preparing GeoTIFF…";
+    try {
+      const response = await fetch("/api/geotiff", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ url: saved.url, name: saved.name }),
+      });
+      if (!response.ok) throw new Error("download failed");
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = saved.name || "map.tif";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      if (activeDownload === saved) downloadButton.textContent = label;
+    } catch (err) {
+      if (activeDownload === saved) {
+        downloadButton.textContent = "Download failed";
+        window.setTimeout(() => {
+          if (activeDownload === saved) downloadButton.textContent = label;
+        }, 2000);
+      }
+    } finally {
+      if (downloadButton) downloadButton.disabled = false;
+    }
+  }
+
+  if (downloadButton && downloadButton.dataset.bound !== "1") {
+    downloadButton.dataset.bound = "1";
+    downloadButton.addEventListener("click", () => {
+      saveGeoTiff();
+    });
+  }
 
   function basemapById(id) {
     return BASEMAPS.find((item) => item.id === id) || BASEMAPS[0];
@@ -175,6 +244,7 @@ export function initMap(element, legendEl) {
     syncOpacityControl();
     legendEl.classList.add("hidden");
     legendEl.innerHTML = "";
+    hideDownload();
     hideMetadata();
   }
 
@@ -227,6 +297,7 @@ export function initMap(element, legendEl) {
       overlays.push(tiles);
       imageryLayers.push(tiles);
       syncOpacityControl();
+      showDownload(layer.download);
       showLegend(legendEl, layer.legend);
       if (layer.metadata) {
         showMetadata(layer.metadata);

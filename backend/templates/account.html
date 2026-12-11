@@ -1,0 +1,80 @@
+{% extends "legal.html" %}
+{% block title %}Account{% endblock %}
+{% block kicker %}Account{% endblock %}
+{% block heading %}Account{% endblock %}
+{% block meta %}Signed in as {{ email }}{% endblock %}
+{% block body %}
+<style>
+  .account-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 1.2rem 0 0.4rem; }
+  .account-actions button, .account-actions a.button {
+    font: 600 0.95rem/1 Manrope, ui-sans-serif, system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--brass);
+    border: 1px solid var(--brass);
+    border-radius: 6px;
+    padding: 10px 14px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .account-actions form { margin: 0; }
+  .notice {
+    margin: 1rem 0 0;
+    padding: 10px 12px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  table.usage { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.92rem; }
+  table.usage th, table.usage td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.usage th { color: var(--muted); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
+</style>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+<h2>Plan</h2>
+<p>You are on <strong>{{ plan_label }}</strong>.</p>
+{% if status_note %}<p>{{ status_note }}</p>{% endif %}
+{% if premium %}
+<p>{{ remaining }} of {{ allowance }} tokens left.{% if period_label %} This period runs through {{ period_label }}.{% endif %} Unused tokens do not carry over. A renewal replaces the balance with {{ monthly_tokens }}.</p>
+{% else %}
+<p>Basic uses the API key and Earth Engine login in this browser. Premium is {{ price_label }} and includes {{ monthly_tokens }} hosted tokens. A chat turn costs 1, an index or a composite costs 8, and a flood map costs 15. Boundary lookup and questions cost nothing.</p>
+{% endif %}
+<p>{{ model_note }} {{ gee_note }}</p>
+<div class="account-actions">
+  {% if can_upgrade %}
+  <form method="post" action="/api/billing/checkout">
+    {% csrf_token %}
+    <button type="submit">Upgrade · {{ price_label }}</button>
+  </form>
+  {% endif %}
+  {% if can_manage %}
+  <form method="post" action="/api/billing/portal">
+    {% csrf_token %}
+    <button type="submit">Manage billing</button>
+  </form>
+  {% endif %}
+</div>
+{% if not can_upgrade and not can_manage %}
+<p>Payments are not available on this copy right now.</p>
+{% endif %}
+
+<h2>Recent processes</h2>
+{% if usage %}
+<table class="usage">
+  <thead>
+    <tr><th>When</th><th>Process</th><th>Tokens</th><th>Result</th></tr>
+  </thead>
+  <tbody>
+    {% for row in usage %}
+    <tr>
+      <td>{{ row.when }}</td>
+      <td>{{ row.label }}{% if row.hosted %} · hosted{% endif %}</td>
+      <td>{{ row.tokens }}</td>
+      <td>{% if row.ok %}Done{% else %}Did not finish{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No processes yet.</p>
+{% endif %}
+<p>This list is the process name, the time, and the token cost. It is not the chat text. Canceling Premium is done in billing. Hosted work stops when the balance is too low or the subscription ends.</p>
+{% endblock %}

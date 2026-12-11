@@ -2,7 +2,7 @@
 
 openchatgis is a map with a chat under it. You name a place in the Philippines, and it looks that place up, draws the boundary, and can pull a satellite image from Google Earth Engine.
 
-The language model is not part of this app. You bring your own API key. The key goes out with the message you just sent, and the server does not keep a copy. Your Earth Engine login works the same way.
+Basic accounts bring their own model key. The key goes out with the message you just sent, and the server does not keep a copy. Your own Earth Engine login works the same way. Premium is 5 USD per month. It includes a token budget, and while tokens remain the site can run chat with gpt-6-luna and Earth Engine with the operator's service account. The Account page shows the plan and the tokens left. Every process is recorded in Supabase as a name, a time, and a token cost, not as the chat text.
 
 The source is at [github.com/junealexis13/openchatgis](https://github.com/junealexis13/openchatgis). The code is under the [MIT License](LICENSE).
 
@@ -23,11 +23,13 @@ The image is built on Python 3.12. If you have an old `.venv` sitting in this fo
 
 If you would rather skip Docker, `./init.sh` makes a virtualenv with Python 3.12 or 3.13 and starts the same app on port 8012.
 
-In the app, open Settings, pick a provider, type a model name if you want something other than the default, and save your API key. The key stays in this browser.
+In the app, open Account to see Basic or Premium and the tokens that are left. On Basic, open Settings, pick a provider, type a model name if you want something other than the default, and save your API key. The key stays in this browser. Premium chat uses `OPENAI_API_KEY` and gpt-6-luna when that variable is set. If it is empty, Premium still asks for a key in Settings.
 
 ## Connect Earth Engine
 
-This is also in Settings. You can sign in with a Google account, or you can paste a service account key. The credential stays in this browser and is attached to the chat request. The server does not store it.
+On Basic, this is in Settings. You can sign in with a Google account, or you can paste a service account key. The credential stays in this browser and is attached to the chat request. The server does not store it.
+
+Premium map tools use the service account in `GEE_SERVICE_ACCOUNT_FILE`. When that variable is empty, the server uses the single JSON file in `backend/subscription/premium_gee_access/` if there is exactly one. That file is not sent to the browser. Do not commit it.
 
 A Google sign-in does not give you a service account. It gives this app a refresh token, and Earth Engine turns that into short-lived access tokens. The refresh token stays in the browser.
 
@@ -71,6 +73,7 @@ The app still starts if the folder is empty. Lookup will tell you that no bounda
 
 ## Where the code lives
 
+- `backend/subscription/` is Premium checkout, the token ledger, and the hosted Earth Engine key folder.
 - `backend/static/js/` is the page, the chat, the map, and settings.
 - `backend/chat/agent.py` is the tool-calling loop.
 - `backend/llm/providers.py` is OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL.
@@ -89,4 +92,4 @@ Copying and changing the source is covered by the [MIT License](LICENSE).
 
 ## A few things that trip people up
 
-Tailwind and Leaflet are loaded from CDNs. The browser needs a network connection for the page itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. Leave LLM keys out of `.env`. They belong in Settings, in the browser.
+Tailwind and Leaflet are loaded from CDNs. The browser needs a network connection for the page itself, for the OpenStreetMap basemap, and for the Earth Engine tiles. `OPENAI_API_KEY` is optional and is only the Premium model key. Do not put a visitor's key in `.env`.
