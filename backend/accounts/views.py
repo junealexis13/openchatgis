@@ -30,6 +30,24 @@ from gis_tools.lookup import coerce_lookup, factory_lookup, lookup_catalog
 
 _MAX_BODY = 8_000
 SIGNUP_ROLES = ("Student", "Researcher", "Government", "Private sector", "Other")
+SOURCE_URL = "https://github.com/junealexis13/openchatgis"
+
+
+@ensure_csrf_cookie
+@require_GET
+def account_page(request):
+    account = ensure_session(request)
+    if account is None:
+        return redirect("/sign-in")
+    return render(
+        request,
+        "account.html",
+        {
+            "source_url": SOURCE_URL,
+            "page": "account",
+            "email": account.get("email") or "",
+        },
+    )
 
 
 @ensure_csrf_cookie

@@ -37,15 +37,3 @@ def gee_redirect_uri():
 
 def gee_configured():
     return bool(gee_client_id() and gee_client_secret())
-
-
-def gee_service_account_path():
-    """Premium Earth Engine key. An env path wins. Otherwise one JSON file in the premium folder."""
-    raw = os.environ.get("GEE_SERVICE_ACCOUNT_FILE", "").strip()
-    if raw:
-        return raw
-    folder = ROOT / "backend" / "subscription" / "premium_gee_access"
-    found = sorted(path for path in folder.glob("*.json") if path.is_file())
-    if len(found) == 1:
-        return str(found[0])
-    return ""

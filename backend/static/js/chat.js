@@ -110,7 +110,7 @@ export function initChat({ settings, map }) {
     const message = (typed ? text : input.value).trim();
     if (!message || running) return;
     const config = settings.read();
-    if (!config.apiKey && document.body.dataset.hostedModel !== "1") {
+    if (!config.apiKey) {
       appendLocal({ role: "error", content: "Set an API key first." });
       return;
     }
@@ -401,7 +401,7 @@ export function initChat({ settings, map }) {
   function choose(message, value) {
     if (running || message.answered != null) return;
     const config = settings.read();
-    if (!config.apiKey && document.body.dataset.hostedModel !== "1") {
+    if (!config.apiKey) {
       appendLocal({ role: "error", content: "Set an API key first." });
       return;
     }

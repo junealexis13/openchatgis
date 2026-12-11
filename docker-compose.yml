@@ -21,15 +21,8 @@ services:
       PROJECT_URL: ${PROJECT_URL:-}
       SUPABASE_AUTH_PUBKEY: ${SUPABASE_AUTH_PUBKEY:-}
       SUPABASE_AUTH_SECRET: ${SUPABASE_AUTH_SECRET:-}
-      DATABASE_URL: ${DATABASE_URL:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      GEE_SERVICE_ACCOUNT_FILE: ${GEE_SERVICE_ACCOUNT_FILE:-}
-      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
     entrypoint: ["/app/scripts/docker-entrypoint.sh"]
     command: ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "120"]
     volumes:
       - ./data:/app/data
       - ./resources:/app/resources
-      - ./backend/subscription/premium_gee_access:/app/backend/subscription/premium_gee_access:ro

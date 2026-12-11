@@ -328,10 +328,8 @@ export function initSettings(providers) {
       geeStatus.textContent = tokenOn ? "Connected with Google" : "Not connected";
       geeSaStatus.textContent = "";
     }
-    const hostedModel = document.body.dataset.hostedModel === "1";
-    const hostedGee = document.body.dataset.hostedGee === "1";
-    const keyLabel = keyInput.value ? "Key set" : (hostedModel ? "Premium model" : "No key");
-    const eeLabel = on ? "EE on" : (hostedGee ? "Premium EE" : "EE off");
+    const keyLabel = keyInput.value ? "Key set" : "No key";
+    const eeLabel = on ? "EE on" : "EE off";
     setupStatus.textContent = `${keyLabel} · ${eeLabel}`;
   }
 

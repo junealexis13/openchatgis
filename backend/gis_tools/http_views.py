@@ -14,7 +14,6 @@ from gee.credentials import service_account_text
 from gis_tools.base import ToolContext
 from gis_tools.imagery import earth_engine_download_url, tiff_filename
 from gis_tools.registry import all_tools, call, get
-from subscription.access import Meter
 
 _MAX_BODY = 2_000_000
 _MAX_TIFF = 40 * 1024 * 1024
@@ -64,12 +63,7 @@ def tool_call_view(request, name):
         gee_service_account=service_account_text(body.get("gee_service_account")),
         lookup=lookup_for_session(request),
     )
-    meter = Meter(user.get("id") or "", client_ctx)
-    ctx, event_id, blocked = meter.before_tool(name, args, client_ctx)
-    if blocked:
-        return JsonResponse({"ok": False, "text": blocked, "map_layers": []}, status=402)
-    result = call(name, args, ctx)
-    meter.after_tool(event_id, result)
+    result = call(name, args, client_ctx)
     body = {"ok": result.ok, "text": result.text, "map_layers": result.map_layers}
     if result.prompt:
         body["prompt"] = result.prompt

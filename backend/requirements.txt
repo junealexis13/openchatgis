@@ -15,5 +15,3 @@ rapidfuzz>=3.9
 earthengine-api>=1.4
 google-auth>=2.35
 mcp>=1.12,<2
-stripe==17.1.0
-psycopg[binary]>=3.2

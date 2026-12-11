@@ -73,7 +73,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="/static/css/app.css?v=18">
 </head>
-<body class="h-full text-sm text-paper bg-ink" {% if hosted_model %}data-hosted-model="1"{% endif %} {% if hosted_gee %}data-hosted-gee="1"{% endif %}>
+<body class="h-full text-sm text-paper bg-ink">
   <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="flex min-h-full items-center justify-center">
     <div data-welcome-card class="w-full max-w-lg bg-panel border border-line rounded p-5">
@@ -117,8 +117,8 @@
         <section>
           <h3 class="text-sm font-semibold text-brass mb-1">How to use</h3>
           <ol class="list-decimal pl-5 space-y-2 text-justify">
-            <li>Sign in, or create an account if you do not have one yet. Open <a href="/account">Account</a> to see Basic or Premium and the tokens you have left.</li>
-            <li>Open <strong>Settings</strong> if you are on Basic, or if Premium tokens are used up. Save your own API key there (it stays in this browser) and connect your own Earth Engine login. Premium uses the site model and Earth Engine while tokens remain.</li>
+            <li>Sign in, or create an account if you do not have one yet. The site is free.</li>
+            <li>Open <strong>Settings</strong>. Save your API key there (it stays in this browser) and connect your Earth Engine login.</li>
             <li>Ask in the chat. For example: <em>NDVI of Barangay San Antonio, Makati</em>. You can also ask for a boundary, a color composite, or flood extent.</li>
             <li>When a date or a choice is needed, a form appears in the <strong>Inputs</strong> panel beside the chat. Answer there.</li>
             <li>Results draw on the map. Use the opacity slider to fade imagery. Switch basemaps from the control on the map, and use the theme toggle for light or dark view.</li>
@@ -195,7 +195,7 @@
           <label class="block mb-2">Key
             <input id="api-key" type="password" autocomplete="off" class="block w-full mt-1 px-2 py-1 bg-ink text-paper border border-line rounded">
           </label>
-          <p class="text-muted mb-2">Saved in this browser only. It is sent with the chat request and not stored on the server. Premium uses the site OpenAI key and gpt-6-luna while tokens remain, when that key is configured. Otherwise this key is used.</p>
+          <p class="text-muted mb-2">Saved in this browser only. It is sent with the chat request and not stored on the server.</p>
           <div class="flex gap-2">
             <button type="button" id="key-save" class="px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer">Save</button>
             <button type="button" id="key-clear" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Clear</button>
@@ -206,7 +206,7 @@
           <summary class="px-3 py-3 text-sm font-semibold">Earth Engine</summary>
           <div class="px-3 pb-3">
           <p id="gee-status" class="mb-2">Not connected</p>
-          <p class="text-muted mb-2">Premium map requests use the site Earth Engine service account while tokens remain. This section is your own login. It stays in this browser and is not stored on the server.</p>
+          <p class="text-muted mb-2">This login stays in this browser and is not stored on the server.</p>
           <div class="flex flex-wrap gap-4 mb-3">
             <label class="inline-flex items-center gap-1.5">
               <input type="radio" name="gee-auth" id="gee-auth-google" value="google" checked>

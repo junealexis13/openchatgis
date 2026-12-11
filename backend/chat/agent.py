@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_core.tools import StructuredTool
 
 from gee.credentials import connection_note
-from gis_tools.base import ToolContext, ToolResult
+from gis_tools.base import ToolContext
 from gis_tools.boundaries import catalog
 from gis_tools.registry import all_tools, call
 from llm.providers import build_model
@@ -50,7 +50,6 @@ def run_agent(
     gee_project,
     gee_service_account="",
     lookup=None,
-    meter=None,
 ):
     llm = build_model(provider, model, api_key, base_url)
     specs = all_tools()
@@ -61,10 +60,7 @@ def run_agent(
         gee_service_account=gee_service_account or "",
         lookup=lookup,
     )
-    if meter is not None:
-        note = meter.connection_note(ctx)
-    else:
-        note = connection_note(ctx.gee_refresh_token, ctx.gee_project, ctx.gee_service_account)
+    note = connection_note(ctx.gee_refresh_token, ctx.gee_project, ctx.gee_service_account)
     system = (
         _SYSTEM
         + "\nBoundary files: "
@@ -110,20 +106,11 @@ def run_agent(
             if spec_call["name"] == "map_flood":
                 args = dict(args)
                 args["confirmed"] = _flood_form_submitted(messages)
-            if meter is not None:
-                ctx_for_call, event_id, blocked = meter.before_tool(spec_call["name"], args, ctx)
-            else:
-                ctx_for_call, event_id, blocked = ctx, None, None
             start = {"name": spec_call["name"], "state": "start"}
             if spec_call["name"] == "map_flood" and not args.get("confirmed"):
                 start["label"] = "asking for flood inputs"
             yield ("tool", start)
-            if blocked:
-                result = ToolResult(text=blocked, ok=False)
-            else:
-                result = call(spec_call["name"], args, ctx_for_call)
-                if meter is not None:
-                    meter.after_tool(event_id, result)
+            result = call(spec_call["name"], args, ctx)
             if result.prompt:
                 waiting = True
                 state = "wait"

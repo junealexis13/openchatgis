@@ -18,9 +18,8 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from accounts.supabase_auth import ensure_session, lookup_for_session
 from chat.agent import run_agent
 from gee.credentials import secret_values, service_account_text
-from gis_tools.base import ToolContext, scrub
+from gis_tools.base import scrub
 from llm.providers import build_model, public_providers
-from subscription.access import AccessError, Meter, page_flags
 
 log = logging.getLogger("chat")
 
@@ -31,9 +30,6 @@ SOURCE_URL = "https://github.com/junealexis13/openchatgis"
 @ensure_csrf_cookie
 def index(request):
     account = ensure_session(request)
-    flags = {"hosted_model": False, "hosted_gee": False}
-    if account is not None:
-        flags = page_flags(account.get("id") or "")
     return render(
         request,
         "index.html",
@@ -41,8 +37,6 @@ def index(request):
             "source_url": SOURCE_URL,
             "signed_in": account is not None,
             "account_email": (account or {}).get("email", ""),
-            "hosted_model": flags["hosted_model"],
-            "hosted_gee": flags["hosted_gee"],
         },
     )
 
@@ -61,7 +55,10 @@ def terms_view(request):
 
 def _legal_context():
     contact = os.environ.get("LEGAL_CONTACT", "June Alexis").strip() or "June Alexis"
-    return {"contact": contact, "source_url": SOURCE_URL}
+    return {
+        "contact": contact,
+        "source_url": SOURCE_URL,
+    }
 
 
 def providers_view(request):
@@ -94,31 +91,15 @@ async def chat_view(request):
     messages = _clean_messages(payload.get("messages"))
     if not messages or messages[-1]["role"] != "user":
         return JsonResponse({"error": "Send a user message."}, status=400)
+    if not api_key:
+        return JsonResponse({"error": "API key is required."}, status=400)
     lookup = await sync_to_async(lookup_for_session)(request)
     user = await sync_to_async(ensure_session)(request)
     if user is None:
         return JsonResponse({"error": "Sign in required."}, status=401)
-
-    def _open_meter():
-        return Meter(
-            (user or {}).get("id") or "",
-            ToolContext(
-                gee_refresh_token=gee_token,
-                gee_project=gee_project,
-                gee_service_account=gee_sa,
-                lookup=lookup,
-            ),
-        )
-
-    meter = await sync_to_async(_open_meter)()
     try:
-        started = await sync_to_async(meter.begin_chat)(provider, model, api_key, base_url)
-    except AccessError as exc:
-        return JsonResponse({"error": str(exc)}, status=402)
-    try:
-        build_model(started.provider, started.model, started.api_key, started.base_url)
+        build_model(provider, model, api_key, base_url)
     except ValueError as exc:
-        await sync_to_async(meter.fail_chat)(started.event_id)
         return JsonResponse({"error": str(exc)}, status=400)
 
     async def generate():
@@ -126,28 +107,23 @@ async def chat_view(request):
         loop = asyncio.get_running_loop()
 
         def worker():
-            failed = False
             try:
                 for event, data in run_agent(
                     messages=messages,
-                    provider=started.provider,
-                    model=started.model,
-                    api_key=started.api_key,
-                    base_url=started.base_url,
+                    provider=provider,
+                    model=model,
+                    api_key=api_key,
+                    base_url=base_url,
                     gee_refresh_token=gee_token,
                     gee_project=gee_project,
                     gee_service_account=gee_sa,
                     lookup=lookup,
-                    meter=meter,
                 ):
                     asyncio.run_coroutine_threadsafe(queue.put((event, data)), loop).result()
             except Exception as exc:
-                failed = True
                 message = _error_text(
                     exc,
                     api_key,
-                    started.api_key,
-                    *meter.secret_materials(),
                     *secret_values(gee_token, gee_sa),
                 )
                 log.error("chat failed: %s", message)
@@ -156,8 +132,6 @@ async def chat_view(request):
                     loop,
                 ).result()
             finally:
-                if failed:
-                    meter.fail_chat(started.event_id)
                 asyncio.run_coroutine_threadsafe(queue.put(None), loop).result()
 
         threading.Thread(target=worker, daemon=True).start()

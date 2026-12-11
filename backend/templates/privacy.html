@@ -10,36 +10,32 @@
 <p>When you sign up, this app will ask for your name, your organization, your role, your email, and a password. 
   You may also leave a short note about why you are here. Supabase keeps that account. 
   This app does not send a confirmation email, and it does not keep a copy of your password. 
-  The only information this app saves to the database are your config settings e.g. cloud-cover limit, the cloud mask, the flood ratio, and the satellite chosen for each administrative level. If you have a plan, Supabase also keeps whether you are Basic or Premium, how many tokens are left, and a short record of each process: the name, the time, whether it finished, and the token cost. That record is not the text of the chat.</p>
+  The only information this app saves to the database are your config settings e.g. cloud-cover limit, the cloud mask, the flood ratio, and the satellite chosen for each administrative level. It does not save the text of the chat.</p>
 
 <h2>2. What stays in your browser</h2>
 <p>These stay in this browser until you clear the browser's data, or until you use the clear controls in Settings:</p>
 <ul>
-  <li>The model you chose, and your API key, when you are on Basic or when Premium is using your own key.</li>
+  <li>The model you chose, and your API key.</li>
   <li>Your chats.</li>
   <li>Your own Earth Engine connection, and the Cloud project id you type.</li>
 </ul>
 <p>While you are connecting Google, a short-lived information stays in the browser until that sign-in finishes. After you sign in here, the site keeps a session cookie so it knows it is you. That cookie is only for this site. This app does not use it to follow you anywhere else.</p>
 
 <h2>3. What this app receives</h2>
-<p>When you send a message, your browser sends the conversation. On Basic, and on Premium when you are using your own key, it also sends that API key and the Earth Engine credential you connected. This app uses them for that request. It does not save them. On Premium, when tokens remain and the site is configured for it, the server uses its own OpenAI key for gpt-6-luna and its own Earth Engine service account. Those secrets are not stored in Supabase and are not shown to you. Your email, your password, and what you entered at sign-up go to Supabase, which stores the account. The plan, the token balance, and the process record go there too. This app keeps the session in the cookie. It does not keep the password or the chat text.</p>
+<p>When you send a message, your browser sends the conversation, your API key, and the Earth Engine credential you connected. This app uses them for that request. It does not save them. Your email, your password, and what you entered at sign-up go to Supabase, which stores the account. This app keeps the session in the cookie. It does not keep the password or the chat text.</p>
 <p>A request sits in memory only while it is being handled. This app takes keys and credentials out of error messages before anything is written down. A machine in front of the site may still keep a record of requests if someone set it up to do that. This app does not turn that on.</p>
 
 <h2>4. Google</h2>
 <p>Connecting a Google account sends you to Google, and Google is the one that signs you in. This app then receives a token so it can ask Earth Engine on your behalf, and that token goes back to your browser. This app does not keep it.</p>
 <p>Google asks you to allow Earth Engine and Cloud Platform access. This app uses that only to make the map you asked for, on the Cloud project you entered, and to send the result back to your browser. This app does not sell your Google data. It does not use it for advertising. It does not read your mail, and it does not touch Cloud resources that have nothing to do with your request.</p>
 <p>This app does not read Google user data, except where it has to in order to deal with a security problem, to follow the law, or to answer something you explicitly asked to be looked at. If you paste a service-account key instead, this app uses it the same way, for the request you made, and it does not store it.</p>
-<p>Premium map requests can run on the operator's Earth Engine service account instead of yours. That key stays on the server. It is not sent to your browser, and it is not written into Supabase.</p>
-
 <h2>5. Other services your use reaches</h2>
 <ul>
-  <li>The model provider you pick in Settings, when you bring your own key. That may be OpenAI, Anthropic, xAI, Google, OpenRouter, or an address you type. What you write is sent there with your API key. What they charge, and what they keep, is between you and them. They do not receive your Earth Engine credential.</li>
-  <li>OpenAI, when Premium chat uses the operator's key and gpt-6-luna. What you write is sent there. The operator pays that call with the tokens included in Premium. OpenAI does not receive your Earth Engine credential.</li>
-  <li>Google Earth Engine, when you ask for a map image. On Basic, the work runs with your credential, on your Cloud project. On Premium, it can run with the operator's service account. Your browser then loads the picture from Google.</li>
-  <li>Stripe, when you pay for Premium. Stripe processes the card. This site stores the Stripe customer id and the subscription id, not the card number.</li>
+  <li>The model provider you pick in Settings. That may be OpenAI, Anthropic, xAI, Google, OpenRouter, or an address you type. What you write is sent there with your API key. What they charge, and what they keep, is between you and them. They do not receive your Earth Engine credential.</li>
+  <li>Google Earth Engine, when you ask for a map image. The work runs with your credential, on your Cloud project. Your browser then loads the picture from Google.</li>
   <li>OpenStreetMap, for the background map. Your browser asks for those tiles directly, so OpenStreetMap sees your IP address.</li>
   <li>The hosts that provide the typeface and the page styling. They see your IP address.</li>
-  <li>Supabase, when you create an account, sign in, save lookup defaults, or when a process is recorded. Your email, your password, the details from sign-up, the lookup defaults, the plan, the token balance, and the process record go there. Supabase stores the account and gives you a session. The process record is not the chat text.</li>
+  <li>Supabase, when you create an account, sign in, or save lookup defaults. Your email, your password, the details from sign-up, and the lookup defaults go there. Supabase stores the account and gives you a session.</li>
 </ul>
 <p>A place name you type is looked up in files this app keeps on the server, and it is part of the chat sent to the model.</p>
 
@@ -48,16 +44,15 @@
   <li>It does not keep your password.</li>
   <li>It does not sell personal information.</li>
   <li>It does not run advertising or analytics on this site.</li>
-  <li>It does not keep your API key or your own Earth Engine credential after the request is finished.</li>
-  <li>It does not store the operator's OpenAI key or Earth Engine service account in Supabase.</li>
-  <li>It does not keep the text of your chat. It does keep the process record described above.</li>
+  <li>It does not keep your API key or your Earth Engine credential after the request is finished.</li>
+  <li>It does not keep the text of your chat.</li>
 </ul>
 
 <h2>7. How long it stays</h2>
-<p>What you leave in the browser stays until you delete it. This app holds a request in memory only while it is answering it. The plan, the token balance, and the process record stay in Supabase until you ask for the account to be deleted, or until the operator deletes them. A short error note, with the secrets removed, may remain in the logs of the machine that hosts the site for as long as those logs are kept.</p>
+<p>What you leave in the browser stays until you delete it. This app holds a request in memory only while it is answering it. The account and the lookup defaults stay in Supabase until you ask for the account to be deleted. A short error note, with the secrets removed, may remain in the logs of the machine that hosts the site for as long as those logs are kept.</p>
 
 <h2>8. What you can do</h2>
-<p>You can sign out. That ends the session in this browser. The Account page shows Basic or Premium and the tokens you have left. You can cancel Premium in the billing portal from that page. If you want the account deleted, write to the email above. In Settings you can change the lookup defaults saved on the account, disconnect your own Earth Engine login, clear a service-account key, and change or remove your API key. You can delete chats. Clearing this site's data in your browser removes what was stored there. You can also take back the Google permission from your Google Account.</p>
+<p>You can sign out. That ends the session in this browser. If you want the account deleted, write to the email above. In Settings you can change the lookup defaults saved on the account, disconnect your Earth Engine login, clear a service-account key, and change or remove your API key. You can delete chats. Clearing this site's data in your browser removes what was stored there. You can also take back the Google permission from your Google Account.</p>
 <p>Please connect a key or a Cloud project only if you are allowed to use it. Anyone who can open this browser can use what is stored in it.</p>
 
 <h2>9. Children</h2>
