@@ -53,7 +53,9 @@ export function initMap(element, legendEl) {
   const imageryLayers = [];
   const boundaryLayers = [];
   const downloadButton = document.getElementById("layer-download");
+  const csvButton = document.getElementById("layer-csv");
   let activeDownload = null;
+  let activeCsv = null;
 
   function hideDownload() {
     activeDownload = null;
@@ -61,6 +63,35 @@ export function initMap(element, legendEl) {
     downloadButton.classList.add("hidden");
     downloadButton.disabled = false;
     downloadButton.textContent = "Download GeoTIFF";
+  }
+
+  function hideCsv() {
+    activeCsv = null;
+    if (!csvButton) return;
+    csvButton.classList.add("hidden");
+    csvButton.disabled = false;
+    csvButton.textContent = "Download CSV";
+  }
+
+  function showCsv(csv) {
+    if (!csvButton || !csv || !csv.text) return;
+    activeCsv = csv;
+    csvButton.textContent = "Download CSV";
+    csvButton.disabled = false;
+    csvButton.classList.remove("hidden");
+  }
+
+  function saveCsv() {
+    if (!activeCsv || !csvButton || csvButton.disabled) return;
+    const blob = new Blob([activeCsv.text], { type: "text/csv;charset=utf-8" });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = activeCsv.name || "standing-crop.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
   }
 
   function showDownload(download) {
@@ -119,6 +150,11 @@ export function initMap(element, legendEl) {
     downloadButton.addEventListener("click", () => {
       saveGeoTiff();
     });
+  }
+
+  if (csvButton && csvButton.dataset.bound !== "1") {
+    csvButton.dataset.bound = "1";
+    csvButton.addEventListener("click", saveCsv);
   }
 
   function basemapById(id) {
@@ -243,8 +279,10 @@ export function initMap(element, legendEl) {
     boundaryLayers.length = 0;
     syncOpacityControl();
     legendEl.classList.add("hidden");
+    legendEl.classList.remove("legend-chart");
     legendEl.innerHTML = "";
     hideDownload();
+    hideCsv();
     hideMetadata();
   }
 
@@ -271,6 +309,7 @@ export function initMap(element, legendEl) {
 
   function apply(layer) {
     if (!layer || !layer.type) return;
+    if (layer.csv) showCsv(layer.csv);
     if (layer.type === "geojson" && layer.geojson) {
       const group = L.geoJSON(layer.geojson, {
         style: outlineStyle(layer.style),
@@ -330,6 +369,13 @@ export function initMap(element, legendEl) {
   return { apply, clearOverlays, reset, invalidate };
 }
 
+function formatHectares(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "0";
+  if (number >= 10) return Math.round(number).toLocaleString("en-US");
+  return number.toFixed(1);
+}
+
 function showLegend(legendEl, legend) {
   if (!legend) {
     legendEl.classList.add("hidden");
@@ -337,11 +383,13 @@ function showLegend(legendEl, legend) {
   }
   legendEl.classList.remove("hidden");
   legendEl.innerHTML = "";
+  const bars = Array.isArray(legend.bars) ? legend.bars : [];
+  legendEl.classList.toggle("legend-chart", bars.length > 0);
   const title = document.createElement("div");
   title.textContent = legend.label || "NDVI";
   legendEl.append(title);
   if (Array.isArray(legend.swatches) && legend.swatches.length) {
-    for (const swatch of legend.swatches) {
+    legend.swatches.forEach((swatch, index) => {
       const row = document.createElement("div");
       row.className = "legend-swatch";
       const chip = document.createElement("span");
@@ -351,7 +399,22 @@ function showLegend(legendEl, legend) {
       name.textContent = swatch.name || "";
       row.append(chip, name);
       legendEl.append(row);
-    }
+      const bar = bars[index];
+      if (!bar) return;
+      const track = document.createElement("div");
+      track.className = "legend-bar-track";
+      const fill = document.createElement("div");
+      fill.className = "legend-bar-fill";
+      const percent = Number(bar.percent);
+      fill.style.width = `${Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0))}%`;
+      fill.style.background = bar.color || swatch.color || "#0000ff";
+      track.append(fill);
+      const meta = document.createElement("div");
+      meta.className = "legend-bar-meta";
+      const shown = Number.isFinite(percent) ? percent.toFixed(1) : "0.0";
+      meta.textContent = `${formatHectares(bar.hectares)} ha · ${shown}%`;
+      legendEl.append(track, meta);
+    });
     return;
   }
   const colors = (legend.colors || []).join(", ");
@@ -401,6 +464,7 @@ function showMetadata(metadata) {
   if (metadata.difference_threshold != null && metadata.difference_threshold !== "") {
     rows.push(["Flood ratio", String(metadata.difference_threshold)]);
   }
+  if (metadata.worldcover) rows.push(["Cropland mask", String(metadata.worldcover)]);
   if (metadata.orbit) rows.push(["Orbit", String(metadata.orbit)]);
   if (metadata.permanent_water) rows.push(["Permanent water", "Removed"]);
   if (metadata.slope) rows.push(["Slope", "Below 5° kept"]);

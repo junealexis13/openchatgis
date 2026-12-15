@@ -384,6 +384,29 @@ html[data-theme="dark"] .leaflet-basemap-pane.is-reference {
   border: 1px solid var(--line);
 }
 
+#legend.legend-chart {
+  width: 100%;
+}
+
+.legend-bar-track {
+  height: 0.375rem;
+  margin-top: 0.2rem;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.legend-bar-fill {
+  height: 100%;
+}
+
+.legend-bar-meta {
+  margin: 0.1rem 0 0.35rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .leaflet-bar {
   border: 1px solid var(--line);
   border-radius: 4px;

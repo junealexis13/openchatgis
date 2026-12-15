@@ -71,7 +71,7 @@
     })();
   </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=18">
+  <link rel="stylesheet" href="/static/css/app.css?v=19">
 </head>
 <body class="h-full text-sm text-paper bg-ink">
   <div id="welcome" class="fixed inset-0 z-[1300] overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
@@ -98,6 +98,47 @@
       {% endif %}
       <button type="button" id="welcome-close" class="{% if not signed_in %}hidden {% endif %}px-3 py-1.5 bg-brass text-ink border border-brass rounded cursor-pointer">Continue</button>
     </div>
+    </div>
+  </div>
+  <div id="functions" class="hidden fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="functions-title" aria-hidden="true">
+    <div class="w-full max-w-lg max-h-[min(85vh,42rem)] flex flex-col bg-panel border border-line rounded">
+      <div class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-line">
+        <h2 id="functions-title" class="font-title text-xl font-bold leading-none text-brass">Functions</h2>
+        <button type="button" id="functions-close" class="px-2 py-1 bg-raised text-paper border border-line rounded cursor-pointer">Close</button>
+      </div>
+      <div class="overflow-auto px-4 py-3 leading-relaxed text-paper space-y-4">
+        <p class="text-justify">These are the requests openChatGIS can run. Ask in a sentence. When a date or a scene is needed, the Inputs panel asks for it.</p>
+        <section>
+          <h3 class="text-sm font-semibold text-brass mb-1">Boundaries</h3>
+          <p>Region, province, municipality, city, or barangay.</p>
+          <p class="mt-1 text-muted"><em>Barangay San Antonio, Makati</em></p>
+        </section>
+        <section>
+          <h3 class="text-sm font-semibold text-brass mb-1">Spectral indices</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>Vegetation: NDVI, EVI, SAVI, MVI, CMRI, MMRI, LAI</li>
+            <li>Moisture: NDMI, MSI, NMDI</li>
+            <li>Water: MNDWI, NDWI, AWEI</li>
+            <li>Physical assessment: NDBI, ISA</li>
+          </ul>
+          <p class="mt-1 text-muted"><em>NDVI of Barangay San Antonio, Makati</em></p>
+        </section>
+        <section>
+          <h3 class="text-sm font-semibold text-brass mb-1">Color composites</h3>
+          <p>True color, false color, agriculture, and geology.</p>
+          <p class="mt-1 text-muted"><em>True color of Quezon City</em></p>
+        </section>
+        <section>
+          <h3 class="text-sm font-semibold text-brass mb-1">Flood extent</h3>
+          <p>Sentinel-1 flood extent for a place, with a flood date and a dry reference date.</p>
+          <p class="mt-1 text-muted"><em>Flood extent of Barangay San Antonio, Makati</em></p>
+        </section>
+        <section>
+          <h3 class="text-sm font-semibold text-brass mb-1">Standing crop</h3>
+          <p>Agricultural fields from ESA WorldCover, classed by NDVI into harvested or bare soil, vegetative growth, reproductive stage, and maturity or senescence.</p>
+          <p class="mt-1 text-muted"><em>Standing crop of Barangay San Antonio, Makati</em></p>
+        </section>
+      </div>
     </div>
   </div>
   <div id="about" class="hidden fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="about-title" aria-hidden="true">
@@ -132,6 +173,7 @@
             <li>Spectral indices: vegetation (NDVI, EVI, SAVI, MVI, CMRI, MMRI, LAI), moisture (NDMI, MSI, NMDI), water (MNDWI, NDWI, AWEI), physical assessment (NDBI, ISA)</li>
             <li>Color composites: true color, false color, agriculture, geology</li>
             <li>Flood extent from Sentinel-1</li>
+            <li>Standing crop on agricultural fields: harvested or bare soil, vegetative growth, reproductive stage, and maturity or senescence</li>
           </ul>
         </section>
 
@@ -163,6 +205,7 @@
         <a href="/privacy" class="hover:text-paper">Privacy</a>
         <a href="/terms" class="hover:text-paper">Terms</a>
         <a href="{{ source_url }}" class="hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
+        <button type="button" id="functions-btn" class="hover:text-paper bg-transparent border-0 p-0 text-xs text-muted cursor-pointer" aria-haspopup="dialog" aria-controls="functions">Functions</button>
         <button type="button" id="about-btn" class="hover:text-paper bg-transparent border-0 p-0 text-xs text-muted cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
       </nav>
       <button type="button" id="theme-toggle" class="shrink-0 px-2 py-0.5 text-xs bg-raised text-paper border border-line rounded cursor-pointer" aria-label="Switch to light mode" title="Theme">Light</button>
@@ -283,6 +326,7 @@
         <div class="map-corner">
           <div id="layer-opacity" class="hidden layer-opacity"></div>
           <button type="button" id="layer-download" class="hidden layer-download">Download GeoTIFF</button>
+          <button type="button" id="layer-csv" class="hidden layer-download">Download CSV</button>
           <div id="legend" class="hidden w-36 bg-panel text-paper border border-line rounded p-2 text-xs"></div>
           <div id="imagery-meta" class="hidden w-full bg-panel text-paper border border-line rounded p-2 text-xs"></div>
         </div>
@@ -317,6 +361,7 @@
       <a href="/privacy" class="hover:text-paper">Privacy</a>
       <a href="/terms" class="hover:text-paper">Terms</a>
       <a href="{{ source_url }}" class="hover:text-paper" target="_blank" rel="noopener noreferrer">Source</a>
+      <button type="button" id="functions-btn-footer" class="hover:text-paper bg-transparent border-0 p-0 text-xs text-muted cursor-pointer" aria-haspopup="dialog" aria-controls="functions">Functions</button>
       <button type="button" id="about-btn-footer" class="hover:text-paper bg-transparent border-0 p-0 text-xs text-muted cursor-pointer" aria-haspopup="dialog" aria-controls="about">About</button>
     </footer>
   </div>
@@ -331,6 +376,6 @@
   </div>
   <div id="save-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] max-w-sm px-3 py-2 bg-panel text-paper text-sm border border-line rounded" role="status" aria-live="polite"></div>
   <div class="hidden translate-x-0 rounded-none truncate bg-raised bg-ink bg-brass bg-transparent text-paper text-ink text-muted text-clay border-line border-brass border-l-2 border-l-transparent border-l-brass max-w-[85%] whitespace-pre-wrap gap-1.5 h-2.5 my-1 justify-between break-all break-words line-clamp-3 ml-auto font-medium disabled:opacity-50 placeholder:text-muted resize-none self-end file:mr-2 file:px-2 file:py-1 file:rounded file:border file:border-line file:bg-raised file:text-paper file:cursor-pointer"></div>
-  <script type="module" src="/static/js/app.js?v=39"></script>
+  <script type="module" src="/static/js/app.js?v=41"></script>
 </body>
 </html>

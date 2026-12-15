@@ -57,6 +57,7 @@ const TOOL_LABELS = {
   compute_index: { start: "computing index", done: "index ready" },
   compute_composite: { start: "building composite", done: "composite ready" },
   map_flood: { start: "mapping flood", done: "flood map ready" },
+  map_standing_crop: { start: "mapping standing crop", done: "standing crop ready" },
   ask_user: { start: "asking", done: "asked" },
 };
 

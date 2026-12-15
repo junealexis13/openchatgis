@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 
 from supabase import create_client
 
@@ -62,7 +63,11 @@ def guest_key():
 
 
 def account_flags(user_id):
-    """Guest and admin flags from public.profiles. A failed read grants neither."""
+    """Guest and admin flags from public.profiles. A failed read grants neither.
+
+    A guest whose guest_expiry has passed is no longer a guest. The row is
+    updated so is_guest stays off after the hourly database job as well.
+    """
     flags = {"is_guest": False, "is_admin": False}
     if not user_id or not project_url() or not secret_key():
         return flags
@@ -70,7 +75,7 @@ def account_flags(user_id):
         result = (
             admin_client()
             .table("profiles")
-            .select("is_guest,is_admin")
+            .select("is_guest,is_admin,guest_expiry")
             .eq("id", user_id)
             .maybe_single()
             .execute()
@@ -81,7 +86,34 @@ def account_flags(user_id):
     row = getattr(result, "data", None) if result is not None else None
     if not isinstance(row, dict):
         return flags
-    return {"is_guest": row.get("is_guest") is True, "is_admin": row.get("is_admin") is True}
+    is_guest = row.get("is_guest") is True
+    if is_guest and _guest_expired(row.get("guest_expiry")):
+        _clear_guest(user_id)
+        is_guest = False
+    return {"is_guest": is_guest, "is_admin": row.get("is_admin") is True}
+
+
+def _guest_expired(value):
+    if value is None or value == "":
+        return False
+    if isinstance(value, datetime):
+        moment = value
+    else:
+        text = str(value).strip().replace("Z", "+00:00")
+        try:
+            moment = datetime.fromisoformat(text)
+        except ValueError:
+            return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment <= datetime.now(timezone.utc)
+
+
+def _clear_guest(user_id):
+    try:
+        admin_client().table("profiles").update({"is_guest": False}).eq("id", user_id).execute()
+    except Exception:
+        log.info("expired guest flag could not be cleared")
 
 
 def _jwt_role(key):

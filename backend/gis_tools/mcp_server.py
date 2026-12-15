@@ -88,6 +88,34 @@ def _composite(
     return result.text
 
 
+def _standing_crop(
+    code: str,
+    start_date: str = "",
+    end_date: str = "",
+    scene_id: str = "",
+    max_cloud: int | None = None,
+    sensor: str = "",
+) -> str:
+    """Map agricultural standing crop from one optical scene.
+
+    NDVI is masked to ESA WorldCover cropland and classed into harvested or
+    bare soil, vegetative growth, reproductive stage, and maturity or senescence.
+    Pass a YYYY-MM-DD start_date and end_date without scene_id to list scenes.
+    Call again with one listed scene_id to map it.
+    """
+    args = {
+        "code": code,
+        "start_date": start_date,
+        "end_date": end_date,
+        "scene_id": scene_id,
+        "sensor": sensor,
+    }
+    if max_cloud is not None:
+        args["max_cloud"] = max_cloud
+    result = call("map_standing_crop", args, ToolContext())
+    return result.text
+
+
 def _flood(
     code: str,
     after_date: str,
@@ -122,6 +150,7 @@ def _build():
                 "water: MNDWI, NDWI, AWEI; "
                 "physical assessment: NDBI, ISA), "
                 "color composites (RGB, false color, agriculture, geology), "
+                "agricultural standing crop on ESA WorldCover cropland, "
                 "and Sentinel-1 flood extent at any admin level."
             ),
             stateless_http=True,
@@ -134,6 +163,7 @@ def _build():
     server.add_tool(_index, name="compute_index", description=_index.__doc__)
     server.add_tool(_composite, name="compute_composite", description=_composite.__doc__)
     server.add_tool(_flood, name="map_flood", description=_flood.__doc__)
+    server.add_tool(_standing_crop, name="map_standing_crop", description=_standing_crop.__doc__)
     return server
 
 

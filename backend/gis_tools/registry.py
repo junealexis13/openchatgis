@@ -25,6 +25,7 @@ def ensure():
     from gis_tools import indices  # noqa: F401
     from gis_tools import composites  # noqa: F401
     from gis_tools import flood  # noqa: F401
+    from gis_tools import standing_crop  # noqa: F401
 
 
 def all_tools():
