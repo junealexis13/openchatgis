@@ -389,6 +389,9 @@ function showMetadata(metadata) {
     ["Asset", metadata.asset],
   ];
   if (metadata.source) rows.unshift(["Source", metadata.source]);
+  if (metadata.cloud_percent != null && metadata.cloud_percent !== "") {
+    rows.push(["Cloud cover", `${metadata.cloud_percent}%`]);
+  }
   if (metadata.max_cloud != null && metadata.max_cloud !== "") {
     rows.push(["Cloud limit", `${metadata.max_cloud}%`]);
   }

@@ -30,12 +30,16 @@ def _boundary(query: str, level: str = "", parent: str = "") -> str:
 def _index(
     index: str,
     code: str,
-    date: str,
-    window_days: int = 20,
+    start_date: str,
+    end_date: str,
+    scene_id: str = "",
     max_cloud: int | None = None,
     sensor: str = "",
 ) -> str:
-    """Compute one spectral index for a boundary code. Needs a YYYY-MM-DD date.
+    """Compute one spectral index for a boundary code from one scene.
+
+    Pass a YYYY-MM-DD start_date and end_date without scene_id to list the
+    scenes in that range. Call again with one listed scene_id to compute.
 
     Vegetation: ndvi, evi, savi, mvi, cmri, mmri, lai.
     Moisture: ndmi, msi, nmdi.
@@ -45,8 +49,9 @@ def _index(
     args = {
         "index": index,
         "code": code,
-        "date": date,
-        "window_days": window_days,
+        "start_date": start_date,
+        "end_date": end_date,
+        "scene_id": scene_id,
         "sensor": sensor,
     }
     if max_cloud is not None:
@@ -58,17 +63,23 @@ def _index(
 def _composite(
     composite: str,
     code: str,
-    date: str,
-    window_days: int = 20,
+    start_date: str,
+    end_date: str,
+    scene_id: str = "",
     max_cloud: int | None = None,
     sensor: str = "",
 ) -> str:
-    """Build an RGB, false color, agriculture, or geology composite. Needs a YYYY-MM-DD date."""
+    """Build an RGB, false color, agriculture, or geology composite from one scene.
+
+    Pass a YYYY-MM-DD start_date and end_date without scene_id to list the
+    scenes in that range. Call again with one listed scene_id to build it.
+    """
     args = {
         "composite": composite,
         "code": code,
-        "date": date,
-        "window_days": window_days,
+        "start_date": start_date,
+        "end_date": end_date,
+        "scene_id": scene_id,
         "sensor": sensor,
     }
     if max_cloud is not None:

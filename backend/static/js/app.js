@@ -1,16 +1,16 @@
 import { initAuth } from "./auth.js?v=6";
-import { getProviders } from "./api.js?v=7";
-import { initChat } from "./chat.js?v=14";
+import { getProviders, getSession } from "./api.js?v=8";
+import { initChat } from "./chat.js?v=15";
 import { initMap } from "./map.js?v=22";
-import { initSettings } from "./settings.js?v=14";
+import { initSettings } from "./settings.js?v=15";
 
 initAuth();
 initWelcome();
 initAbout();
 
 try {
-  const providers = await getProviders();
-  const settings = initSettings(providers);
+  const [providers, session] = await Promise.all([getProviders(), getSession()]);
+  const settings = initSettings(providers, { guest: session.is_guest === true });
   const map = initMap(document.getElementById("map"), document.getElementById("legend"));
   initChat({ settings, map });
 } catch (err) {

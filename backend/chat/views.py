@@ -15,11 +15,11 @@ from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 
-from accounts.supabase_auth import ensure_session, lookup_for_session
+from accounts.supabase_auth import account_flags, ensure_session, guest_key, lookup_for_session
 from chat.agent import run_agent
 from gee.credentials import secret_values, service_account_text
 from gis_tools.base import scrub
-from llm.providers import build_model, public_providers
+from llm.providers import OPENAI_MODELS, PROVIDERS, build_model, public_providers
 
 log = logging.getLogger("chat")
 
@@ -91,12 +91,21 @@ async def chat_view(request):
     messages = _clean_messages(payload.get("messages"))
     if not messages or messages[-1]["role"] != "user":
         return JsonResponse({"error": "Send a user message."}, status=400)
-    if not api_key:
-        return JsonResponse({"error": "API key is required."}, status=400)
     lookup = await sync_to_async(lookup_for_session)(request)
     user = await sync_to_async(ensure_session)(request)
     if user is None:
         return JsonResponse({"error": "Sign in required."}, status=401)
+    flags = await sync_to_async(account_flags)(user["id"])
+    if flags["is_guest"]:
+        api_key = guest_key()
+        if not api_key:
+            return JsonResponse({"error": "Guest access is not available right now."}, status=503)
+        provider = "openai"
+        base_url = ""
+        if model not in OPENAI_MODELS:
+            model = PROVIDERS["openai"]["default_model"]
+    elif not api_key:
+        return JsonResponse({"error": "API key is required."}, status=400)
     try:
         build_model(provider, model, api_key, base_url)
     except ValueError as exc:

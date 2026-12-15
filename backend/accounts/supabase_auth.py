@@ -57,6 +57,33 @@ def admin_client():
     return create_client(project_url(), secret_key())
 
 
+def guest_key():
+    return "".join(os.environ.get("GUEST_KEY", "").split())
+
+
+def account_flags(user_id):
+    """Guest and admin flags from public.profiles. A failed read grants neither."""
+    flags = {"is_guest": False, "is_admin": False}
+    if not user_id or not project_url() or not secret_key():
+        return flags
+    try:
+        result = (
+            admin_client()
+            .table("profiles")
+            .select("is_guest,is_admin")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        log.info("profile flags could not be read")
+        return flags
+    row = getattr(result, "data", None) if result is not None else None
+    if not isinstance(row, dict):
+        return flags
+    return {"is_guest": row.get("is_guest") is True, "is_admin": row.get("is_admin") is True}
+
+
 def _jwt_role(key):
     if not key.startswith("eyJ") or key.count(".") < 2:
         return ""

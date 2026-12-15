@@ -1,10 +1,15 @@
-import { getLookup, saveLookup } from "./api.js?v=7";
+import { getLookup, saveLookup } from "./api.js?v=8";
 
 const SETTINGS_KEY = "openchatgis.settings";
 const GEE_TOKEN_KEY = "openchatgis.geeRefreshToken";
 const GEE_SA_KEY = "openchatgis.geeServiceAccount";
 
-export function initSettings(providers) {
+export function initSettings(allProviders, { guest = false } = {}) {
+  const providers = guest ? allProviders.filter((item) => item.id === "openai") : allProviders;
+  for (const id of ["provider-field", "api-key-section"]) {
+    document.getElementById(id)?.classList.toggle("hidden", guest);
+  }
+  document.getElementById("guest-note")?.classList.toggle("hidden", !guest);
   const providerEl = document.getElementById("provider");
   const modelEl = document.getElementById("model");
   const modelSelect = document.getElementById("model-select");
@@ -328,7 +333,7 @@ export function initSettings(providers) {
       geeStatus.textContent = tokenOn ? "Connected with Google" : "Not connected";
       geeSaStatus.textContent = "";
     }
-    const keyLabel = keyInput.value ? "Key set" : "No key";
+    const keyLabel = guest ? "Guest" : (keyInput.value ? "Key set" : "No key");
     const eeLabel = on ? "EE on" : "EE off";
     setupStatus.textContent = `${keyLabel} · ${eeLabel}`;
   }
@@ -545,7 +550,8 @@ export function initSettings(providers) {
         provider: providerEl.value,
         model: modelValue(),
         baseUrl: baseUrlEl.value.trim(),
-        apiKey: keyInput.value,
+        apiKey: guest ? "" : keyInput.value,
+        guest,
         geeProject: geeProject.value.trim(),
         geeAuth: mode,
         geeRefreshToken: mode === "google" ? (localStorage.getItem(GEE_TOKEN_KEY) || "") : "",

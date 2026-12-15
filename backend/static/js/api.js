@@ -25,6 +25,16 @@ export async function saveLookup(lookup) {
   return payload.lookup;
 }
 
+export async function getSession() {
+  try {
+    const response = await fetch("/auth/session");
+    if (!response.ok) return {};
+    return await response.json();
+  } catch (_err) {
+    return {};
+  }
+}
+
 export async function getProviders() {
   const response = await fetch("/api/providers");
   if (!response.ok) {

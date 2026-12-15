@@ -110,7 +110,7 @@ export function initChat({ settings, map }) {
     const message = (typed ? text : input.value).trim();
     if (!message || running) return;
     const config = settings.read();
-    if (!config.apiKey) {
+    if (!config.apiKey && !config.guest) {
       appendLocal({ role: "error", content: "Set an API key first." });
       return;
     }
@@ -401,7 +401,7 @@ export function initChat({ settings, map }) {
   function choose(message, value) {
     if (running || message.answered != null) return;
     const config = settings.read();
-    if (!config.apiKey) {
+    if (!config.apiKey && !config.guest) {
       appendLocal({ role: "error", content: "Set an API key first." });
       return;
     }
@@ -527,9 +527,79 @@ export function initChat({ settings, map }) {
     return form;
   }
 
+  function renderScenes(message, prompt, closed) {
+    const items = (Array.isArray(prompt.options) ? prompt.options : [])
+      .filter((item) => item && item.value);
+    if (closed && typeof message.answered === "string") {
+      const match = message.answered.match(/Selected scene:\s*([^\n]+)/);
+      if (match) message.draft = match[1].trim();
+    }
+    const picked = typeof message.draft === "string" ? message.draft : "";
+    const wrap = document.createElement("div");
+    if (prompt.intro) {
+      const intro = document.createElement("p");
+      intro.className = "text-muted mb-2 text-xs";
+      intro.textContent = String(prompt.intro);
+      wrap.appendChild(intro);
+    }
+    const list = document.createElement("div");
+    list.className = "scene-list";
+    list.setAttribute("role", "radiogroup");
+    const group = `scene-${Math.random().toString(36).slice(2)}`;
+    const use = document.createElement("button");
+    const rows = [];
+    for (const item of items) {
+      const value = String(item.value);
+      const row = document.createElement("label");
+      row.className = "scene-row";
+      if (closed) row.classList.add("is-disabled");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = group;
+      radio.value = value;
+      radio.checked = value === picked;
+      radio.disabled = closed;
+      const text = document.createElement("div");
+      text.className = "scene-text";
+      const name = document.createElement("div");
+      name.className = "scene-name";
+      name.textContent = String(item.name || value);
+      name.title = String(item.name || value);
+      const meta = document.createElement("div");
+      meta.className = "scene-meta";
+      const cloud = item.cloud == null || item.cloud === ""
+        ? "cloud n/a"
+        : `${item.cloud}% cloud`;
+      meta.textContent = [item.date, item.sensor, cloud].filter(Boolean).join(" · ");
+      text.append(name, meta);
+      row.append(radio, text);
+      row.classList.toggle("is-selected", radio.checked);
+      radio.addEventListener("change", () => {
+        message.draft = value;
+        for (const other of rows) other.row.classList.toggle("is-selected", other.radio.checked);
+        use.disabled = closed || !radio.checked;
+      });
+      rows.push({ row, radio });
+      list.appendChild(row);
+    }
+    wrap.appendChild(list);
+    use.type = "button";
+    use.className = "scene-use px-2 py-1 bg-brass text-ink border border-brass rounded cursor-pointer disabled:opacity-50";
+    use.textContent = String(prompt.submit || "Use this image");
+    use.disabled = closed || !items.some((item) => String(item.value) === picked);
+    use.addEventListener("click", () => {
+      const chosen = rows.find((item) => item.radio.checked);
+      if (!chosen) return;
+      const reply = String(prompt.reply || "Selected scene: {scene}");
+      choose(message, reply.replaceAll("{scene}", chosen.radio.value));
+    });
+    wrap.appendChild(use);
+    return wrap;
+  }
+
   function renderPrompt(message) {
     const prompt = message.prompt || {};
-    const kind = prompt.type === "date" || prompt.type === "number" || prompt.type === "confirm" || prompt.type === "form"
+    const kind = ["date", "number", "confirm", "form", "scenes"].includes(prompt.type)
       ? prompt.type
       : "choice";
     const closed = message.answered != null;
@@ -541,6 +611,10 @@ export function initChat({ settings, map }) {
     node.appendChild(label);
     if (kind === "form") {
       node.appendChild(renderForm(message, prompt, closed));
+      return node;
+    }
+    if (kind === "scenes") {
+      node.appendChild(renderScenes(message, prompt, closed));
       return node;
     }
 

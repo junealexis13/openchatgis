@@ -8,7 +8,7 @@ You bring your own model key. The key goes out with the message you just sent, a
 
 Write something like `NDVI of Barangay San Antonio, Makati`.
 
-The assistant matches the name against the boundary files and draws the boundary. If more than one place matches, it asks which one you mean. If you left out a date, it asks for one. A day like `2024-03-15` is enough. An index comes back as a mean value and a colored raster. A composite comes back as the color image.
+The assistant matches the name against the boundary files and draws the boundary. If more than one place matches, it asks which one you mean. For an index or a composite, it asks for a start and end date, then lists the satellite scenes in that range with their name, date, and cloud cover. Only scenes within the account's cloud-cover limit are listed. Pick one, and the index or composite is built from that scene. An index comes back as a mean value and a colored raster. A composite comes back as the color image.
 
 | Ask for | What you get |
 | --- | --- |
@@ -64,7 +64,7 @@ That makes a virtualenv with Python 3.12 or 3.13, installs the requirements, and
 
 1. Open the site and sign up, or sign in.
 2. Open **Settings**. Pick a provider. The choices are OpenAI, Anthropic, xAI, Google, OpenRouter, and a custom OpenAI-compatible base URL. Type a model name if you want something other than the default, then save your API key. The key stays in this browser.
-3. Ask in the chat. When a date or a choice is needed, the form appears in the **Inputs** panel beside the chat.
+3. Ask in the chat. When a date range, a scene, or a choice is needed, the form appears in the **Inputs** panel beside the chat.
 4. Results draw on the map. The opacity slider fades imagery. The map control switches basemaps. The theme toggle switches light and dark.
 
 ## Connect Earth Engine

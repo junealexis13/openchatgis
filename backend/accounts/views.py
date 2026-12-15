@@ -12,6 +12,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from accounts.supabase_auth import (
+    account_flags,
     accounts_configured,
     auth_error_message,
     confirm_user_email,
@@ -98,7 +99,8 @@ def session_view(request):
     user = ensure_session(request)
     if user is None:
         return JsonResponse({"email": None, "configured": True})
-    return JsonResponse({"email": user["email"], "configured": True})
+    flags = account_flags(user["id"])
+    return JsonResponse({"email": user["email"], "configured": True, **flags})
 
 
 @require_POST

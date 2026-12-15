@@ -12,14 +12,16 @@ from pydantic import BaseModel, Field, field_validator
 from gis_tools.base import ToolResult, ToolSpec
 from gis_tools.imagery import (
     coverage_text,
-    date_request,
     geotiff_url,
     image_metadata,
+    list_scenes,
     map_url,
     mean_of,
     named_download,
     outline_layer,
+    range_request,
     run_for,
+    scene_request,
 )
 from gis_tools.registry import register
 
@@ -382,13 +384,20 @@ class IndexArgs(BaseModel):
         )
     )
     code: str = Field(description="Boundary code returned by resolve_boundary in this turn.")
-    date: str = Field(
+    start_date: str = Field(
         default="",
-        description="Center date YYYY-MM-DD from the user. Leave empty if they have not given one. Do not guess.",
+        description="First day YYYY-MM-DD of the range the user gave. Leave empty if they have not given one. Do not guess.",
     )
-    window_days: int = Field(
-        default=20,
-        description="Days before and after the date to search for scenes.",
+    end_date: str = Field(
+        default="",
+        description="Last day YYYY-MM-DD of the range the user gave. Leave empty if they have not given one. Do not guess.",
+    )
+    scene_id: str = Field(
+        default="",
+        description=(
+            "Exact scene ID the user selected from the scene list. "
+            "Leave empty until they pick one. Never invent or pick one yourself."
+        ),
     )
     max_cloud: int | None = Field(
         default=None,
@@ -409,12 +418,12 @@ class IndexArgs(BaseModel):
         ),
     )
 
-    @field_validator("date", mode="before")
+    @field_validator("start_date", "end_date", "scene_id", mode="before")
     @classmethod
-    def _blank_date(cls, value):
+    def _blank_text(cls, value):
         if value is None:
             return ""
-        return value
+        return str(value).strip()
 
     @field_validator("sensor", mode="before")
     @classmethod
@@ -444,9 +453,21 @@ class IndexArgs(BaseModel):
 
 def _run(args, ctx):
     spec = _INDEXES[args.index]
-    pending = date_request(spec["label"], args.date)
+    product = f"{spec['label']} index"
+    pending = range_request(product, args.start_date, args.end_date)
     if pending is not None:
         return pending
+    if not args.scene_id:
+        match, sensor, listing = list_scenes(
+            ctx,
+            code=args.code,
+            start=args.start_date,
+            end=args.end_date,
+            max_cloud=args.max_cloud,
+            sensor=args.sensor,
+            product="index",
+        )
+        return scene_request(product, match, sensor, listing)
 
     def compute(ee, prepared):
         image = spec["formula"](prepared["image"])
@@ -475,14 +496,16 @@ def _run(args, ctx):
     match, feature, extra = run_for(
         ctx,
         code=args.code,
-        date=args.date,
-        window_days=args.window_days,
+        start=args.start_date,
+        end=args.end_date,
+        scene_id=args.scene_id,
         max_cloud=args.max_cloud,
         sensor=args.sensor,
         product="index",
         compute=compute,
     )
     prepared = extra["prepared"]
+    scene = prepared["scene"]
     mean = extra.get("mean")
     if mean is None:
         mean_text = f"Mean {spec['label']} could not be reduced for this polygon."
@@ -492,27 +515,19 @@ def _run(args, ctx):
         mean_text = f"Mean {spec['label']} is {float(mean):.3f}."
     text = (
         f"{mean_text} Place: {match.display}. "
-        + coverage_text(
-            prepared["sensor"],
-            prepared["count"],
-            prepared["start"],
-            prepared["end"],
-            prepared["cloud"],
-        )
+        + coverage_text(prepared["sensor"], scene)
         + f" The {spec['label']} layer is on the map."
     )
-    download = named_download(extra.get("download"), spec["band"], match.display, args.date)
+    download = named_download(
+        extra.get("download"), spec["band"], match.display, scene.get("date")
+    )
     if download:
         text += " A GeoTIFF of this index is ready to download."
     layer = {
         "type": "tile",
         "url": extra["tile_url"],
         "name": spec["label"],
-        "metadata": image_metadata(
-            prepared,
-            product=spec["label"],
-            requested_date=args.date,
-        ),
+        "metadata": image_metadata(prepared, product=spec["label"]),
         "legend": {
             "min": spec["min"],
             "max": spec["max"],
@@ -540,8 +555,12 @@ register(
             "aweish is accepted as awei. ibi is accepted as isa. "
             "The satellite, cloud-cover limit, and cloud mask come from the account "
             "for this boundary level. Pass sensor or max_cloud only when the user names them. "
-            "Requires a date the user supplied. Do not call this until resolve_boundary "
-            "has returned one chosen code. Do not guess a date or a code."
+            "Call it first without dates: the inputs panel shows a date range form. "
+            "Call it again with start_date and end_date from the user: it lists the scenes "
+            "in that range so the user picks one. Call it a third time with the same dates "
+            "and the exact scene_id the user selected: it computes the index from that one scene. "
+            "Do not call this until resolve_boundary has returned one chosen code. "
+            "Do not guess dates, a scene, or a code."
         ),
         args_model=IndexArgs,
         run=_run,

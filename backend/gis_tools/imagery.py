@@ -2,8 +2,8 @@
 
 The account picks the satellite for each administrative level. Every sensor
 is renamed to blue, green, red, nir, swir1, swir2 in reflectance units
-from 0 to 1. The date stays required so the model has to ask instead of
-picking one.
+from 0 to 1. The user gives a date range, then picks one scene from the
+list, so the model never chooses the date or the image.
 """
 
 import math
@@ -45,33 +45,113 @@ def parse_date(value):
         raise ToolError("date must be YYYY-MM-DD. Ask the user for a date. Do not guess.") from exc
 
 
-def date_request(product, value):
-    """A date picker for the chat when the user has not given a usable date."""
-    text = (value or "").strip()
-    prompt = {"type": "date", "label": f"Which date should be used for {product}?"}
-    if not text:
-        return ToolResult(
-            text=(
-                f"A date is required for {product}. A date picker is in the inputs panel. "
-                "Stop and wait for the user. Do not guess a date."
-            ),
-            prompt=prompt,
-        )
+MAX_RANGE_DAYS = 366
+MAX_SCENES = 40
+
+
+def _valid_day(value):
     try:
-        datetime.strptime(text, "%Y-%m-%d")
+        return datetime.strptime((value or "").strip(), "%Y-%m-%d").date()
     except ValueError:
-        return ToolResult(
-            text=(
-                "date must be YYYY-MM-DD. A date picker is in the inputs panel. "
-                "Stop and wait for the user. Do not guess."
-            ),
-            prompt=prompt,
-        )
-    return None
+        return None
 
 
-def clamp_window(days):
-    return min(max(int(days), 1), 60)
+def range_request(product, start, end):
+    """A start and end date form, unless the user already gave a usable range."""
+    first = _valid_day(start)
+    last = _valid_day(end)
+    problem = ""
+    if first and last:
+        if last < first:
+            problem = "The end date is before the start date. "
+        elif (last - first).days > MAX_RANGE_DAYS:
+            problem = f"The date range is longer than {MAX_RANGE_DAYS} days. "
+        else:
+            return None
+    elif (start or "").strip() or (end or "").strip():
+        problem = "Both dates must be YYYY-MM-DD. "
+    prompt = {
+        "type": "form",
+        "label": f"Date range for {product}",
+        "intro": (
+            "Scenes taken between these dates are listed next, "
+            "so you can pick the one image to use."
+        ),
+        "submit": "List the scenes",
+        "reply": f"Product: {product}\nStart date: {{start_date}}\nEnd date: {{end_date}}",
+        "fields": [
+            {
+                "name": "start_date",
+                "label": "Start date",
+                "type": "date",
+                "value": first.isoformat() if first else "",
+                "required": True,
+            },
+            {
+                "name": "end_date",
+                "label": "End date",
+                "type": "date",
+                "value": last.isoformat() if last else "",
+                "required": True,
+            },
+        ],
+    }
+    return ToolResult(
+        text=(
+            problem
+            + f"A start and end date are required for {product}. The date range form is in "
+            "the inputs panel. Stop and wait for the user. Do not guess dates."
+        ),
+        prompt=prompt,
+    )
+
+
+def scene_request(product, match, sensor, listing):
+    """The scene list for the user to pick one image from."""
+    start = listing["start"]
+    end = listing["end"]
+    rows = listing["scenes"]
+    intro = f"{sensor['label']} scenes from {start} to {end}"
+    if sensor["uses_scene_cloud"]:
+        intro += f" with cloud cover at or below {listing['cloud']}%"
+    intro += "."
+    if listing["count"] > len(rows):
+        intro += f" Showing the {len(rows)} newest of {listing['count']}."
+    options = []
+    lines = []
+    for row in rows:
+        options.append({
+            "value": row["id"],
+            "label": row.get("asset") or row["id"],
+            "name": row.get("asset") or row["id"],
+            "date": row.get("date") or "",
+            "sensor": row.get("sensor") or "",
+            "cloud": row.get("cloud_percent"),
+        })
+        cloud = row.get("cloud_percent")
+        cloud_text = f"{cloud}% cloud" if cloud is not None else "cloud n/a"
+        lines.append(f"{row['id']} ({row.get('date') or '?'}, {cloud_text})")
+    prompt = {
+        "type": "scenes",
+        "label": f"Pick one image for {product} in {match.display}",
+        "intro": intro,
+        "submit": "Use this image",
+        "reply": (
+            f"Product: {product}\nPlace: {match.display}\n"
+            f"Start date: {start}\nEnd date: {end}\nSelected scene: {{scene}}"
+        ),
+        "options": options,
+    }
+    return ToolResult(
+        text=(
+            f"{len(rows)} scene(s) are listed in the inputs panel for {product}. "
+            "Stop and wait for the user to pick one. Do not pick a scene yourself. "
+            "When they do, call the same tool again with the same start_date and end_date "
+            "and scene_id set to the exact ID they selected. Scenes: "
+            + "; ".join(lines)
+        ),
+        prompt=prompt,
+    )
 
 
 def clamp_cloud(cloud):
@@ -102,10 +182,14 @@ def outline_layer(feature):
     }
 
 
-def coverage_text(sensor, count, start, end, cloud):
-    text = f"{count} {sensor['scene_noun']} between {start} and {end}"
-    if sensor["uses_scene_cloud"]:
-        text += f" with cloud cover at or below {cloud}%"
+def coverage_text(sensor, scene):
+    name = scene.get("asset") or scene.get("id") or "the selected scene"
+    text = f"Scene {name}"
+    if scene.get("date"):
+        text += f" from {scene['date']}"
+    cloud = scene.get("cloud_percent")
+    if cloud is not None:
+        text += f", {cloud}% cloud cover"
     text += (
         f". Source: {sensor['label']} at {sensor['pixel_m']} m "
         f"for this {sensor['level']}."
@@ -113,51 +197,34 @@ def coverage_text(sensor, count, start, end, cloud):
     if sensor.get("mask_clouds", True):
         text += " " + sensor["mask_note"]
     else:
-        text += " Cloudy and shadowed pixels were left in the composite."
+        text += " Cloudy and shadowed pixels were left in the image."
     return text
 
 
-def image_metadata(prepared, *, product, requested_date):
-    """Summary shown on the map, plus one record per scene for the popup."""
+def image_metadata(prepared, *, product):
+    """Summary shown on the map, plus the picked scene for the popup."""
     sensor = prepared["sensor"]
-    scenes = list(prepared.get("scenes") or [])
-    sensors = []
-    for scene in scenes:
-        name = scene.get("sensor") or ""
-        if name and name not in sensors:
-            sensors.append(name)
-    dates = [scene["date"] for scene in scenes if scene.get("date")]
-    if len(scenes) == 1:
-        shown_date = scenes[0].get("date") or requested_date
-        shown_asset = scenes[0].get("asset") or ""
-        shown_sensor = scenes[0].get("sensor") or sensor["label"]
-    else:
-        shown_date = dates[0] if dates and dates[0] == dates[-1] else (
-            f"{dates[0]} to {dates[-1]}" if dates else requested_date
-        )
-        shown_asset = " + ".join(sensor.get("collections") or [])
-        shown_sensor = sensors[0] if len(sensors) == 1 else sensor["label"]
+    scene = prepared.get("scene") or {}
     metadata = {
         "product": product,
-        "sensor": shown_sensor,
-        "date": shown_date,
-        "asset": shown_asset,
-        "requested_date": requested_date,
+        "sensor": scene.get("sensor") or sensor["label"],
+        "date": scene.get("date") or "",
+        "asset": scene.get("asset") or scene.get("id") or "",
+        "scene_id": scene.get("id") or "",
+        "requested_range": f"{prepared['start']} to {prepared['end']}",
         "pixel_m": sensor["pixel_m"],
         "level": sensor["level"],
-        "composite": "median",
-        "window_start": prepared["start"],
-        "window_end": prepared["end"],
-        "scene_count": prepared["count"],
+        "composite": "single scene",
+        "scene_count": 1,
         "collections": list(sensor.get("collections") or []),
-        "scenes": scenes,
+        "scenes": [scene] if scene else [],
         "source": sensor["label"],
         "cloud_mask": bool(sensor.get("mask_clouds", True)),
     }
+    if scene.get("cloud_percent") is not None:
+        metadata["cloud_percent"] = scene["cloud_percent"]
     if sensor.get("uses_scene_cloud"):
         metadata["max_cloud"] = prepared["cloud"]
-    if prepared["count"] > len(scenes):
-        metadata["scenes_listed"] = len(scenes)
     return metadata
 
 
@@ -285,37 +352,28 @@ def mean_of(ee, image, geom, scale, band, crs=None):
     return stats.get(band)
 
 
-def run_for(ctx, *, code, date, window_days, max_cloud, sensor, product, compute):
+def _setup(ctx, code, start, end, max_cloud, sensor, product):
     lookup = coerce_lookup(getattr(ctx, "lookup", None))
-    day = parse_date(date)
+    first = parse_date(start)
+    last = parse_date(end)
+    if last < first:
+        raise ToolError("end_date is before start_date. Ask the user for the range again.")
     match, feature = load_match(code)
-    window = clamp_window(window_days)
     cloud = lookup["cloud_cover"] if max_cloud is None else clamp_cloud(max_cloud)
     chosen = sensor_for(
         match.level,
         resolve_sensor_id(lookup, match.level, product, sensor),
         mask_clouds=lookup["mask_clouds"],
     )
+    return match, feature, first, last, cloud, chosen
 
-    def _call(ee):
-        prepared = _median(ee, feature["geometry"], day, window, cloud, chosen)
-        extra = compute(ee, prepared)
-        if not isinstance(extra, dict):
-            extra = {}
-        extra["prepared"] = {
-            "count": prepared["count"],
-            "start": prepared["start"],
-            "end": prepared["end"],
-            "sensor": prepared["sensor"],
-            "cloud": cloud,
-        }
-        return extra
 
+def _with_ee(ctx, call):
     try:
-        extra = run_with_ee(
+        return run_with_ee(
             ctx.gee_refresh_token,
             ctx.gee_project,
-            _call,
+            call,
             ctx.gee_service_account,
         )
     except GeeError as exc:
@@ -324,13 +382,63 @@ def run_for(ctx, *, code, date, window_days, max_cloud, sensor, product, compute
         raise
     except Exception as exc:
         raise ToolError(f"Earth Engine request failed: {exc}") from exc
-    return match, feature, extra
 
 
-def _median(ee, geometry, day, window, cloud, sensor):
+def list_scenes(ctx, *, code, start, end, max_cloud, sensor, product):
+    """Scenes over the boundary in the range, newest first, for the user to pick."""
+    match, feature, first, last, cloud, chosen = _setup(
+        ctx, code, start, end, max_cloud, sensor, product
+    )
+
+    def _call(ee):
+        loaded = _collection(ee, feature["geometry"], first, last, cloud, chosen)
+        collection = loaded["collection"]
+        count = int(collection.size().getInfo() or 0)
+        if count == 0:
+            raise ToolError(_empty_message(chosen, first.isoformat(), last.isoformat(), cloud))
+        scenes = [row for row in _scene_rows(ee, collection, MAX_SCENES) if row.get("id")]
+        if not scenes:
+            raise ToolError("Earth Engine did not return the scene list. Try again.")
+        return {"count": count, "scenes": scenes}
+
+    listing = _with_ee(ctx, _call)
+    listing.update({
+        "start": first.isoformat(),
+        "end": last.isoformat(),
+        "cloud": cloud,
+    })
+    return match, chosen, listing
+
+
+def run_for(ctx, *, code, start, end, scene_id, max_cloud, sensor, product, compute):
+    match, feature, first, last, cloud, chosen = _setup(
+        ctx, code, start, end, max_cloud, sensor, product
+    )
+    wanted = (scene_id or "").strip()
+    if not wanted:
+        raise ToolError("scene_id is required. List the scenes and let the user pick one.")
+
+    def _call(ee):
+        prepared = _single(ee, feature["geometry"], first, last, cloud, chosen, wanted)
+        extra = compute(ee, prepared)
+        if not isinstance(extra, dict):
+            extra = {}
+        extra["prepared"] = {
+            "start": prepared["start"],
+            "end": prepared["end"],
+            "sensor": prepared["sensor"],
+            "cloud": cloud,
+            "scene": prepared["scene"],
+        }
+        return extra
+
+    return match, feature, _with_ee(ctx, _call)
+
+
+def _collection(ee, geometry, first, last, cloud, sensor):
     geom = ee.Geometry(geometry)
-    start = (day - timedelta(days=window)).isoformat()
-    end = (day + timedelta(days=window + 1)).isoformat()
+    start = first.isoformat()
+    end = (last + timedelta(days=1)).isoformat()
     crs = None
     clip_geom = geom
     kind = sensor["optical"]
@@ -343,30 +451,37 @@ def _median(ee, geometry, day, window, cloud, sensor):
         collection = _modis(ee, clip_geom, start, end, sensor)
     else:
         raise ToolError(f"No imagery loader for {sensor['label']}.")
-    count = int(collection.size().getInfo() or 0)
-    if count == 0:
-        raise ToolError(_empty_message(sensor, start, end, cloud))
-    try:
-        scenes = _scene_rows(ee, collection)
-    except Exception:
-        scenes = []
-    image = collection.median()
+    return {"collection": collection, "geom": clip_geom, "crs": crs}
+
+
+def _single(ee, geometry, first, last, cloud, sensor, scene_id):
+    loaded = _collection(ee, geometry, first, last, cloud, sensor)
+    picked = loaded["collection"].filter(ee.Filter.eq("ocg_id", scene_id))
+    rows = _scene_rows(ee, picked, 1)
+    if not rows:
+        raise ToolError(
+            f"Scene {scene_id} is not in {sensor['label']} imagery between "
+            f"{first.isoformat()} and {last.isoformat()} within the cloud limit. "
+            "List the scenes again and let the user pick one."
+        )
+    image = ee.Image(picked.first())
+    crs = loaded["crs"]
     if crs is not None:
         image = image.setDefaultProjection(crs)
+    clip_geom = loaded["geom"]
     return {
         "image": image.clip(clip_geom),
         "geom": clip_geom,
         "region": geometry,
         "crs": crs,
-        "count": count,
-        "start": start,
-        "end": end,
+        "start": first.isoformat(),
+        "end": last.isoformat(),
         "sensor": sensor,
-        "scenes": scenes,
+        "scene": rows[0],
     }
 
 
-def _scene_rows(ee, collection):
+def _scene_rows(ee, collection, limit):
     def to_feature(image):
         image = ee.Image(image)
         return ee.Feature(None, {
@@ -377,7 +492,12 @@ def _scene_rows(ee, collection):
             "cloud": image.get("ocg_cloud"),
         })
 
-    listed = collection.sort("system:time_start").limit(40).toList(40).map(to_feature)
+    listed = (
+        collection.sort("system:time_start", False)
+        .limit(limit)
+        .toList(limit)
+        .map(to_feature)
+    )
     payload = ee.FeatureCollection(listed).getInfo() or {}
     rows = []
     for feature in payload.get("features") or []:
@@ -553,7 +673,8 @@ def _modis(ee, geom, start, end, sensor):
             "ocg_date": ee.Date(image.get("system:time_start")).format("YYYY-MM-dd"),
             "ocg_asset": image.id(),
             "ocg_sensor": sensor_name,
-            "ocg_id": image.id(),
+            # Terra and Aqua share YYYY_MM_DD ids, so the sensor keeps them apart.
+            "ocg_id": ee.String(sensor_name.replace(" ", "_") + "/").cat(image.id()),
         })
 
     def terra(image):
